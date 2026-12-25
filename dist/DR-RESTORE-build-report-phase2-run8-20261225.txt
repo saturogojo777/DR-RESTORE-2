@@ -1,0 +1,54 @@
+DR-RESTORE — BUILD REPORT (Phase 2: real permissions & storage access)
+======================================================================
+Date (UTC):      2026-12-25
+App:             DR-RESTORE 0.1.0 (versionCode 1)
+Type:            Debug APK
+Source commit:   cc5e0da (branch arena/a7f49ed6-dr-restore-2)
+CI run:          51799153242 — Build debug APK: SUCCESS
+                 (Set up JDK 17, Gradle 8.9, :app:assembleDebug exit 0,
+                  artifact upload SUCCESS, APK publish to apk-artifacts SUCCESS)
+Artifact:        DR-RESTORE-debug-v0.1.0+run8-20261225.apk
+Size:            16,993,348 bytes
+SHA-256:         f419f01ebb4fb958204e1d899978209e4cfa6a00b3c872358e90771c180538f4
+Integrity:       ZIP test OK; 118 entries; classes.dex, AndroidManifest.xml,
+                 resources.arsc present.
+Manifest check:  android.permission.MANAGE_EXTERNAL_STORAGE,
+                 READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_EXTERNAL_STORAGE
+                 present in the compiled binary manifest.
+
+What changed in Phase 2 (REAL behaviour, verified by compile + manifest only):
+  - AccessStatus: All-files (Android 11+ Environment.isExternalStorageManager),
+    media read (READ_MEDIA_* on 13+), notification listener enabled (own package).
+  - Settings intents: MANAGE_APP_ALL_FILES_ACCESS_PERMISSION with app-details
+    fallback; notification listener settings.
+  - Live refresh on ON_RESUME: returning from Settings updates Home, Settings,
+    Storage screens without a tap.
+  - Runtime media permission request with denied state.
+  - Limited path: photo picker (multi, not persisted) and folder picker
+    (OpenDocumentTree, persistable read grant, persisted across restarts).
+  - Home banner, Settings permission rows and WhatsApp setup button now show
+    real status (demo storage simulation removed).
+
+NOT verified in Phase 2 (honest):
+  - No emulator/device run yet (Phase 5). Runtime dialogs, Settings round-trip
+    and picker results have NOT been exercised on a device.
+  - Scanning and results are still Phase-1 DEMO data (Phase 3).
+  - Notification listener service does not exist yet (Phase 4), so notification
+    access always reads "Not enabled" for now.
+  - Android 14+ partial photo selection reports as not granted; the picker path
+    is the workaround.
+  - MANAGE_EXTERNAL_STORAGE is restricted by Google Play policy; this debug build
+    is sideload-only.
+
+CI history (corrected):
+  - 51770833171 SUCCESS (Phase 1 first build)
+  - 51771504848 SUCCESS (Phase 1 + publish)
+  - 51772680175 build SUCCESS, publish step FAILED (re-publish of same commit;
+    the publish step had a checkout-order bug, fixed in cc5e0da)
+  - 51796475247 / 51797170078 / 51797880861 / 51798430135 FAILED — compile errors
+    in Phase 2 code (underscore catch names; missing fillMaxSize import; hidden
+    Settings.Secure constant). All fixed.
+  - 51799153242 SUCCESS (build + publish)
+
+Repository:      https://github.com/saturogojo777/DR-RESTORE-2 (private)
+Design source:   https://drive.google.com/drive/folders/1Mr9iMAcg5jt0Bjna7W9DIvXY3U86hRo1 (read-only)

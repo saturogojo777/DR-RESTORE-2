@@ -43,7 +43,8 @@ Legend: [x] done · [~] in progress · [ ] pending
 - [x] Runtime media permission request (RequestMultiplePermissions), denied state handled
 - [x] Limited path: photo picker (PickVisualMedia multi) + folder picker (OpenDocumentTree, persistable grant, persisted)
 - [x] Home banner, Settings permission rows, WhatsApp setup button now use real status (DemoState.storageAccessLevel removed)
-- [ ] CI build green for Phase 2 commit
+- [x] CI build green for Phase 2 commit — run 51799153242 (build + publish SUCCESS, commit cc5e0da)
+- [x] Phase 2 APK + SHA-256 + build report uploaded to Drive "DR-RESTORE - Builds" (versioned, no overwrites)
 - [ ] Device verification (emulator) — deferred to Phase 5; not yet run
 - [ ] Known gap: notification listener service is Phase 4; notification access shows "Not enabled" until then
 - [ ] Known gap: Android 14+ partial photo selection (READ_MEDIA_VISUAL_USER_SELECTED) reports as not granted; picker path covers it
