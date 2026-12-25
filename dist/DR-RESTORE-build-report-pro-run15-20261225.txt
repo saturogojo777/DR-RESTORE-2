@@ -1,0 +1,20 @@
+DR-RESTORE - Pro upgrade build report (run 15)
+Date: 2026-12-25 (UTC)
+Branch: arena/a7f49ed6-dr-restore-2
+Code commit: 3647ae3 (CI run 51816852020: build SUCCESS, publish SUCCESS)
+APK: DR-RESTORE-debug-v0.1.0+run15-20261225.apk
+Size: 17059221 bytes
+SHA-256: 980116bceae5ccac79301debfcb0adb4a44036a123e15bcf786f6c9a6fe01db3
+Verification: zip OK, 120 entries; dex contains MediaTrash, FileSignature, RestoreHistory.
+Not committed to git (APK is gitignored). Drive copies are listed in the handoff message.
+
+REAL in this build (code, not device-verified):
+  - MediaStore system trash scan (Android 11+)
+  - Magic-byte detection with extension mismatch and end-marker truncation heuristic
+  - Restore: free-space check, SHA-256 per file, mtime, partial history on cancel
+  - Persisted restore history; CSV manifest per run in Download/DR-RESTORE/
+
+DEMO / GAPS:
+  - Home recent restore and file analysis (section 11) still demo
+  - Orphan thumbnail detection, duplicate finder, SAF folder scan not built
+  - No device verification yet (Phase 5)
