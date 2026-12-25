@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.drrestore.app.data.DemoData
 import com.drrestore.app.data.DemoState
+import com.drrestore.app.data.ObservedStore
 import com.drrestore.app.permissions.AccessLevel
 import com.drrestore.app.permissions.rememberAccessSnapshot
 import com.drrestore.app.ui.components.DemoDataChip
@@ -228,9 +229,9 @@ fun HomeScreen(
                     icon = Icons.Outlined.Forum,
                     iconTint = SecondaryLavender,
                     title = "WhatsApp Recovery",
-                    status = "Access enabled",
+                    status = if (access.notificationListener) "Access enabled" else "Access not enabled",
                     accent = if (demoEmpty) "No observed messages yet"
-                    else "${DemoData.allMessages.size} messages observed",
+                    else "${if (ObservedStore.isReal(access.notificationListener)) ObservedStore.totalCount() else DemoData.allMessages.size} messages observed",
                     lavender = true,
                     onClick = onOpenMessages
                 )

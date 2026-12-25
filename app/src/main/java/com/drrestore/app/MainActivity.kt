@@ -10,6 +10,7 @@ import com.drrestore.app.ui.theme.DRRestoreTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.drrestore.app.data.ObservedStore.init(applicationContext)
         enableEdgeToEdge()
         setContent {
             DRRestoreTheme {

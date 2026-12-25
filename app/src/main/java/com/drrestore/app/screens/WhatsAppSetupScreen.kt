@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import com.drrestore.app.permissions.AccessStatus
+import com.drrestore.app.permissions.rememberAccessSnapshot
 import com.drrestore.app.ui.theme.OnSurfaceMuted
 import com.drrestore.app.ui.theme.PrimaryMint
 import com.drrestore.app.ui.theme.SecondaryContainerDark
@@ -59,6 +60,7 @@ fun WhatsAppSetupScreen(
     onDemoNote: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val listenerOn = rememberAccessSnapshot().value.notificationListener
     Column(
         Modifier
             .fillMaxSize()
@@ -197,7 +199,10 @@ fun WhatsAppSetupScreen(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Open notification access", fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (listenerOn) "Review notification access" else "Open notification access",
+                    fontWeight = FontWeight.SemiBold
+                )
             }
 
             TextButton(

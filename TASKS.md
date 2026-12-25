@@ -85,3 +85,19 @@ Legend: [x] done · [~] in progress · [ ] pending
 - [ ] Gap: picked folders (Phase 2 SAF grants) are not scanned yet; scanning uses the filesystem root
 - [ ] Gap: MediaStore-only (photo/video) scanning under the media-only permission is not implemented; scan requires All files access
 - [ ] Gap: pre-Android 11 restore needs the legacy write permission; the runtime request is part of the media group, device not tested
+
+## Phase 4 — WhatsApp observed history + SMS backup import/export (code written; CI verification pending)
+- [x] WhatsAppListener (NotificationListenerService): ignores every package except com.whatsapp and com.whatsapp.w4b; skips group summaries and "Checking for new messages"
+- [x] Deleted heuristic: only a user dismissal (REASON_CANCEL) marks a message "removed from notifications"; reading a chat does not
+- [x] ObservedStore: app-private JSON, capped at 500, dedupes by key and by repost within 2 s, Partial confidence for removed items
+- [x] Messages + Thread screens use real observed data when the listener is on or data exists; demo otherwise (labeled)
+- [x] WhatsApp setup and Home show real listener status; button label changes after access is enabled
+- [x] SMS: user-selected XML backup import (SMS Backup & Restore layout), 25 MB and 50k message limits, skipped-row count
+- [x] SMS: export of the imported messages to a file the user chooses (never reads the inbox)
+- [x] Analysis SMS section shows the imported file; demo only when nothing was imported
+- [ ] CI build green for Phase 4 commit
+- [ ] Device verification: enable notification access, send a WhatsApp message, dismiss it — Phase 5
+- [ ] Gap: no in-app control to clear observed messages yet
+- [ ] Gap: CSV and JSON backup import not implemented (XML only, stated in the UI)
+- [ ] Gap: SMS inbox read/write NOT implemented; writing needs the default SMS app role, which is not requested
+- [ ] Gap: file analysis (carved) is still demo data

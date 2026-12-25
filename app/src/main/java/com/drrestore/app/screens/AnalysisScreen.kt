@@ -40,6 +40,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.drrestore.app.sms.SmsBackup
+import com.drrestore.app.sms.SmsStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.drrestore.app.data.AnalysisEntry
 import com.drrestore.app.data.DemoData
 import com.drrestore.app.data.DemoState
@@ -149,6 +158,52 @@ private fun SegmentTab(
 @Composable
 private fun SmsSection(onDemoNote: (String) -> Unit) {
     val empty = DemoState.emptyLists
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    // Import: the user picks a backup file; nothing is read from the SMS inbox.
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        SmsBackup.displayName(context, uri) to SmsBackup.parse(context, uri)
+                    }
+                }
+                result.onSuccess { (name, parsed) ->
+                    SmsStore.setImport(name, parsed.items)
+                    val skippedNote = if (parsed.skipped > 0) " · ${parsed.skipped} skipped" else ""
+                    onDemoNote("Imported ${parsed.items.size} SMS from $name$skippedNote")
+                }.onFailure { error ->
+                    onDemoNote("Couldn't import: ${error.message ?: "unreadable file"}")
+                }
+            }
+        }
+    }
+
+    // Export: writes the messages you imported to a file you choose.
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/xml")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)
+                            ?.use { out -> SmsBackup.export(out, SmsStore.items) }
+                            ?: error("Can't open the destination")
+                    }.isSuccess
+                }
+                onDemoNote(
+                    if (saved) "Exported ${SmsStore.items.size} SMS to the file you chose"
+                    else "Export failed. Nothing was changed."
+                )
+            }
+        }
+    }
+    val backupTypes = arrayOf("text/xml", "application/xml", "text/plain", "application/octet-stream")
 
     Text("Import an SMS backup.", style = MaterialTheme.typography.headlineMedium)
     Text(
@@ -162,15 +217,15 @@ private fun SmsSection(onDemoNote: (String) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            "Supports XML/CSV/JSON backups you export yourself.",
+            "Supports XML backups. CSV and JSON are not supported yet.",
             style = MaterialTheme.typography.bodySmall,
             color = OnSurfaceMuted
         )
-        DemoDataChip()
+        if (!SmsStore.hasImport) DemoDataChip()
     }
 
     OutlinedButton(
-        onClick = { onDemoNote("Demo: system file picker arrives in Phase 4") },
+        onClick = { importLauncher.launch(backupTypes) },
         modifier = Modifier
             .fillMaxWidth()
             .height(52.dp),
@@ -194,9 +249,9 @@ private fun SmsSection(onDemoNote: (String) -> Unit) {
             body = "Choose a backup file you already have. Android does not " +
                 "allow a general scan for deleted SMS.",
             primaryLabel = "Choose backup file",
-            onPrimary = { onDemoNote("Demo: system file picker arrives in Phase 4") },
+            onPrimary = { importLauncher.launch(backupTypes) },
             secondaryLabel = "Supported formats",
-            onSecondary = { onDemoNote("Demo: XML, CSV and JSON are supported") }
+            onSecondary = { onDemoNote("Only XML backups work in this build. CSV and JSON come later.") }
         )
         return
     }
@@ -217,9 +272,10 @@ private fun SmsSection(onDemoNote: (String) -> Unit) {
                 modifier = Modifier.size(28.dp)
             )
             Column {
-                Text(DemoData.smsBackupFileName, style = MaterialTheme.typography.titleMedium)
+                Text(SmsStore.fileName ?: DemoData.smsBackupFileName, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    DemoData.smsBackupMeta,
+                    if (SmsStore.hasImport) "${SmsStore.items.size} messages · imported"
+                    else DemoData.smsBackupMeta,
                     style = MaterialTheme.typography.bodyMedium,
                     color = OnSurfaceMuted
                 )
@@ -229,7 +285,27 @@ private fun SmsSection(onDemoNote: (String) -> Unit) {
 
     SectionLabel("BACKUP CONTENTS")
 
-    DemoData.smsRecords.forEach { record -> SmsRecordCard(record) }
+    if (SmsStore.hasImport) {
+        OutlinedButton(
+            onClick = { exportLauncher.launch("DR-RESTORE-sms-export.xml") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = RoundedCornerShape(26.dp)
+        ) {
+            Icon(
+                Icons.Outlined.Description,
+                contentDescription = null,
+                tint = PrimaryMint,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Export these messages (XML)", color = PrimaryMint, fontWeight = FontWeight.SemiBold)
+        }
+    }
+
+    val records = if (SmsStore.hasImport) SmsStore.records() else DemoData.smsRecords
+    records.forEach { record -> SmsRecordCard(record) }
 
     // Export / inbox-write honesty banner
     Surface(color = WarningContainer, shape = RoundedCornerShape(16.dp)) {

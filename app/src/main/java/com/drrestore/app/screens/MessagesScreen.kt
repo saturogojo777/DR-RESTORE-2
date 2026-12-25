@@ -36,6 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.drrestore.app.data.DemoData
+import com.drrestore.app.data.ObservedStore
+import com.drrestore.app.permissions.AccessStatus
+import androidx.compose.ui.platform.LocalContext
 import com.drrestore.app.data.DemoState
 import com.drrestore.app.data.ObservedMessage
 import com.drrestore.app.ui.components.DemoDataChip
@@ -60,7 +63,10 @@ fun MessagesScreen(
     onOpenSetup: () -> Unit,
     onDemoNote: (String) -> Unit
 ) {
-    val threads = if (DemoState.emptyLists) emptyList() else DemoData.threads
+    val context = LocalContext.current
+    val listenerOn = AccessStatus.hasNotificationListener(context)
+    val threads = if (DemoState.emptyLists) emptyList() else ObservedStore.threadsFor(listenerOn)
+    val realData = ObservedStore.isReal(listenerOn)
     val totalMessages = threads.sumOf { it.messages.size }
 
     Column(
@@ -140,7 +146,7 @@ fun MessagesScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = OnSurfaceMuted
                             )
-                            DemoDataChip()
+                            if (!realData) DemoDataChip()
                         }
                     }
                 }
@@ -287,7 +293,9 @@ fun ThreadScreen(
     onBack: () -> Unit,
     onDemoNote: (String) -> Unit
 ) {
-    val thread = remember(threadId) { DemoData.threadById(threadId) ?: DemoData.threads.first() }
+    val thread = remember(threadId) {
+        ObservedStore.threadById(threadId) ?: DemoData.threadById(threadId) ?: DemoData.threads.first()
+    }
 
     Column(
         Modifier
