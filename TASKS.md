@@ -68,3 +68,20 @@ Legend: [x] done · [~] in progress · [ ] pending
 - [ ] Emulator screenshots vs mockups
 - [ ] TalkBack, font scale 200%, 360 dp checks
 - [ ] Signing + AAB preparation
+
+## Phase 3 — Accessible scanning & safe restore (code written; CI verification pending)
+- [x] ScanEngine: breadth-first walk of shared storage (needs All files access); skips Android/data and Android/obb; symlinks not followed; limits 300k files / 30k dirs with honest "limit reached" flag
+- [x] Classification: trash (trash folders, .trashed-*), hidden (dot files/folders), cache (cache folders), thumbnail-only (thumbnail folders). Carved source is NOT implemented.
+- [x] Confidence: intact (bytes readable), partial (zero bytes), thumbnail-only (thumbnail file)
+- [x] Live progress (StateFlow): candidates, photos, unreadable count, current path, honest dir-based fraction
+- [x] Cancel safety: cancelling the Scanning screen cancels the coroutine; nothing is committed
+- [x] ScanStore: latest real scan drives Results tabs, counts and the title; demo data remains only when no real scan exists (labeled)
+- [x] Restorer: copies to Download/DR-RESTORE, collision-safe names (name (1).ext), .part file + byte-count check before rename, deletes .part on failure/cancel, never overwrites or moves the original
+- [x] Restore needs All files access; demo items are refused with an explicit message
+- [x] Results restore confirm and Preview Restore both call the real Restorer
+- [ ] CI build green for Phase 3 commit
+- [ ] Device verification (scan on a real phone, restore, cancel) — Phase 5
+- [ ] Gap: per-item outcome list is summarized as counts only; restore history (Settings) still shows demo entries
+- [ ] Gap: picked folders (Phase 2 SAF grants) are not scanned yet; scanning uses the filesystem root
+- [ ] Gap: MediaStore-only (photo/video) scanning under the media-only permission is not implemented; scan requires All files access
+- [ ] Gap: pre-Android 11 restore needs the legacy write permission; the runtime request is part of the media group, device not tested

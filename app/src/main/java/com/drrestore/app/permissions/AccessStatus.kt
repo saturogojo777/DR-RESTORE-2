@@ -57,8 +57,14 @@ object AccessStatus {
     fun mediaPermissions(): Array<String> =
         if (Build.VERSION.SDK_INT >= 33) {
             arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
-        } else {
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        } else {
+            // Android 10 and below: read + write (restores are saved to Download).
+            arrayOf(
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            )
         }
 
     /**

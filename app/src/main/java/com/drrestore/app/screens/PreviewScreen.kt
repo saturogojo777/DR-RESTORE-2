@@ -51,6 +51,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.drrestore.app.data.DemoData
+import com.drrestore.app.restore.Restorer
+import com.drrestore.app.scan.ScanStore
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import com.drrestore.app.ui.components.RecoverBadges
 import com.drrestore.app.ui.theme.OnSurfaceMuted
 import com.drrestore.app.ui.theme.PrimaryContainerDark
@@ -69,8 +74,10 @@ fun PreviewScreen(
     onBack: () -> Unit,
     onDemoNote: (String) -> Unit
 ) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val item = remember(itemId) {
-        DemoData.fileById(itemId) ?: DemoData.allFiles.first()
+        ScanStore.recoveredById(itemId) ?: DemoData.fileById(itemId) ?: DemoData.allFiles.first()
     }
 
     var scale by remember { mutableFloatStateOf(1f) }
@@ -249,7 +256,10 @@ fun PreviewScreen(
             ) {
                 Button(
                     onClick = {
-                        onDemoNote("Demo: restore copies to $DESTINATION_PIC · Phase 3")
+                        scope.launch {
+                            val outcomes = Restorer.restoreIds(context, listOf(itemId))
+                            onDemoNote(Restorer.summarize(outcomes))
+                        }
                     },
                     modifier = Modifier
                         .weight(1f)

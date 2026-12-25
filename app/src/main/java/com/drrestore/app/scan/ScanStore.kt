@@ -1,0 +1,305 @@
+package com.drrestore.app.scan
+
+import android.os.Environment
+import com.drrestore.app.data.Confidence
+import com.drrestore.app.data.DemoData
+import com.drrestore.app.data.RecoveredFile
+import com.drrestore.app.data.ResultTab
+import com.drrestore.app.data.Source
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.ArrayDeque
+import java.util.Locale
+
+/**
+ * One file the scanner found in readable shared storage.
+ * Source/confidence are truthful for what the filesystem actually shows:
+ *  - trash:  files inside a trash folder or named ".trashed-*"
+ *  - hidden: dot-files and files inside dot-folders (outside trash/cache)
+ *  - cache:  files inside cache folders
+ *  - thumbnail-only: files inside thumbnail folders (never full images)
+ * Confidence: intact = readable with bytes; partial = zero bytes present;
+ * thumbnail-only = thumbnail file only.
+ */
+data class ScannedFile(
+    val id: String,
+    val file: File,
+    val name: String,
+    val size: Long,
+    val lastModified: Long,
+    val source: Source,
+    val confidence: Confidence,
+    val isVideo: Boolean,
+    val isThumbnail: Boolean
+)
+
+data class ScanProgress(
+    val running: Boolean = false,
+    val dirsDone: Int = 0,
+    val dirsQueued: Int = 0,
+    val filesVisited: Long = 0L,
+    val candidates: Int = 0,
+    val photos: Int = 0,
+    val unreadable: Int = 0,
+    val currentPath: String = "",
+    /** Honest estimate: finished dirs / (finished + still queued). Not a file count. */
+    val fraction: Float = 0f
+)
+
+data class ScanResult(
+    val files: List<ScannedFile>,
+    val limitReached: Boolean,
+    val unreadable: Int,
+    val filesVisited: Long,
+    val finishedAt: Long
+)
+
+/** Walks readable shared storage. Needs All files access (or legacy read on Android 10-). */
+object ScanEngine {
+
+    private const val MAX_FILES_VISITED = 300_000L
+    private const val MAX_DIRS = 30_000
+    private const val PROGRESS_EVERY_DIRS = 20
+
+    private val trashDirNames = setOf(".trash", "trash", ".recycle", ".trashed")
+    private val cacheDirNames = setOf("cache", ".cache")
+    private val thumbDirNames = setOf(".thumbnails", "thumbnails")
+    private val videoExt = setOf("mp4", "3gp", "mkv", "mov", "avi", "webm")
+    private val imageExt = setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "dng")
+
+    val root: File get() = Environment.getExternalStorageDirectory()
+
+    private class DirCtx(
+        val dir: File,
+        val trash: Boolean,
+        val cache: Boolean,
+        val thumb: Boolean,
+        val hidden: Boolean
+    )
+
+    /**
+     * Breadth-first walk. Cancellation is checked on every directory, so leaving
+     * the Scanning screen stops the walk without committing partial results.
+     */
+    suspend fun scan(onProgress: (ScanProgress) -> Unit): ScanResult {
+        val base = root
+        val found = ArrayList<ScannedFile>()
+        val queue = ArrayDeque<DirCtx>()
+        queue.add(DirCtx(base, trash = false, cache = false, thumb = false, hidden = false))
+
+        var dirsDone = 0
+        var visited = 0L
+        var unreadable = 0
+        var photos = 0
+        var limit = false
+        var currentPath = base.absolutePath
+
+        while (queue.isNotEmpty()) {
+            currentCoroutineContext().ensureActive()
+            val ctx = queue.removeFirst()
+            dirsDone++
+            currentPath = ctx.dir.absolutePath
+            val children = ctx.dir.listFiles()
+            if (children == null) {
+                unreadable++
+            } else {
+                for (child in children) {
+                    currentCoroutineContext().ensureActive()
+                    visited++
+                    if (child.isDirectory) {
+                        if (java.nio.file.Files.isSymbolicLink(child.toPath())) continue
+                        val rel = child.relativeTo(base).path
+                        // App-private data is not readable on modern Android; skip it.
+                        if (rel == "Android/data" || rel == "Android/obb") continue
+                        if (dirsDone + queue.size >= MAX_DIRS) {
+                            limit = true
+                            continue
+                        }
+                        val lower = child.name.lowercase(Locale.ROOT)
+                        queue.add(
+                            DirCtx(
+                                dir = child,
+                                trash = ctx.trash || lower in trashDirNames || lower.startsWith(".trashed-"),
+                                cache = ctx.cache || lower in cacheDirNames,
+                                thumb = ctx.thumb || lower in thumbDirNames,
+                                hidden = ctx.hidden || child.name.startsWith(".")
+                            )
+                        )
+                    } else {
+                        val item = classify(child, ctx, found.size) ?: continue
+                        if (!child.canRead()) {
+                            unreadable++
+                            continue
+                        }
+                        if (item.isVideo || isImage(child.name)) photos++
+                        found.add(item)
+                    }
+                }
+            }
+
+            if (dirsDone % PROGRESS_EVERY_DIRS == 0) {
+                onProgress(
+                    ScanProgress(
+                        running = true,
+                        dirsDone = dirsDone,
+                        dirsQueued = queue.size,
+                        filesVisited = visited,
+                        candidates = found.size,
+                        photos = photos,
+                        unreadable = unreadable,
+                        currentPath = shortPath(currentPath),
+                        fraction = dirsDone.toFloat() / (dirsDone + queue.size).coerceAtLeast(1)
+                    )
+                )
+            }
+            if (visited >= MAX_FILES_VISITED) {
+                limit = true
+                break
+            }
+        }
+
+        val sorted = found.sortedByDescending { it.lastModified }
+            .mapIndexed { index, item -> item.copy(id = "scan_$index") }
+        onProgress(
+            ScanProgress(
+                running = false,
+                dirsDone = dirsDone,
+                dirsQueued = 0,
+                filesVisited = visited,
+                candidates = sorted.size,
+                photos = photos,
+                unreadable = unreadable,
+                currentPath = "",
+                fraction = 1f
+            )
+        )
+        return ScanResult(
+            files = sorted,
+            limitReached = limit,
+            unreadable = unreadable,
+            filesVisited = visited,
+            finishedAt = System.currentTimeMillis()
+        )
+    }
+
+    private fun classify(file: File, ctx: DirCtx, index: Int): ScannedFile? {
+        val lname = file.name.lowercase(Locale.ROOT)
+        if (lname == ".nomedia") return null
+        val isThumb = ctx.thumb || lname.startsWith(".thumbdata")
+        val isTrash = !isThumb && (ctx.trash || lname.startsWith(".trashed-"))
+        val source: Source = when {
+            isThumb -> Source.Cache
+            isTrash -> Source.Trash
+            ctx.cache -> Source.Cache
+            ctx.hidden || lname.startsWith(".") -> Source.Hidden
+            else -> return null
+        }
+        val size = file.length()
+        val confidence = when {
+            isThumb -> Confidence.ThumbnailOnly
+            size == 0L -> Confidence.Partial
+            else -> Confidence.Intact
+        }
+        val ext = lname.substringAfterLast('.', "")
+        return ScannedFile(
+            id = "pending_$index",
+            file = file,
+            name = file.name,
+            size = size,
+            lastModified = file.lastModified(),
+            source = source,
+            confidence = confidence,
+            isVideo = ext in videoExt,
+            isThumbnail = isThumb
+        )
+    }
+
+    private fun isImage(name: String): Boolean =
+        name.lowercase(Locale.ROOT).substringAfterLast('.', "") in imageExt
+
+    private fun shortPath(absolute: String): String {
+        val prefix = root.absolutePath
+        return if (absolute.startsWith(prefix)) {
+            "Internal" + absolute.removePrefix(prefix).ifBlank { "/" }
+        } else {
+            absolute
+        }
+    }
+}
+
+/**
+ * In-memory holder of the latest real scan. Results read from here when a real
+ * scan exists; otherwise they fall back to labeled DEMO data.
+ */
+object ScanStore {
+
+    private val progressFlow = MutableStateFlow(ScanProgress())
+    val progress: StateFlow<ScanProgress> = progressFlow.asStateFlow()
+
+    @Volatile
+    var latest: ScanResult? = null
+        private set
+
+    val hasRealScan: Boolean get() = latest != null
+
+    fun publishProgress(p: ScanProgress) {
+        progressFlow.value = p
+    }
+
+    fun commit(result: ScanResult) {
+        latest = result
+    }
+
+    fun byId(id: String): ScannedFile? = latest?.files?.firstOrNull { it.id == id }
+
+    /** "d MMM, HH:mm" of the last committed real scan, or null if none. */
+    fun lastScanLabel(): String? = latest?.let {
+        SimpleDateFormat("d MMM, HH:mm", Locale.ENGLISH).format(it.finishedAt)
+    }
+
+    fun recoveredById(id: String): RecoveredFile? = byId(id)?.toRecovered()
+
+    /** Results for a tab: real scan when present, labeled demo data otherwise. */
+    fun visibleFiles(tab: ResultTab): List<RecoveredFile> {
+        val real = latest ?: return DemoData.filesFor(tab)
+        return real.files.filter { matches(it, tab) }.map { it.toRecovered() }
+    }
+
+    /** Total candidate count for the title; demo total when no real scan exists. */
+    fun totalCount(): Int = latest?.files?.size ?: DemoData.allFiles.size
+
+    private fun matches(item: ScannedFile, tab: ResultTab): Boolean = when (tab) {
+        ResultTab.Trash -> item.source == Source.Trash
+        ResultTab.Hidden -> item.source == Source.Hidden
+        ResultTab.Thumbnail -> item.isThumbnail
+        ResultTab.Cache -> item.source == Source.Cache && !item.isThumbnail
+    }
+
+    private fun ScannedFile.toRecovered(): RecoveredFile {
+        val day = 24L * 60L * 60L * 1000L
+        val isToday = System.currentTimeMillis() - lastModified < day
+        val parent = file.parentFile?.absolutePath.orEmpty()
+        val prefix = Environment.getExternalStorageDirectory().absolutePath
+        val path = if (parent.startsWith(prefix)) {
+            "Internal" + parent.removePrefix(prefix).ifBlank { "/" }
+        } else {
+            parent
+        }
+        return RecoveredFile(
+            id = id,
+            name = name,
+            sizeLabel = DemoData.formatSize(size),
+            dateLabel = SimpleDateFormat("d MMM, HH:mm", Locale.ENGLISH).format(lastModified),
+            pathLabel = path,
+            confidence = confidence,
+            source = source,
+            isVideo = isVideo,
+            groupLabel = if (isToday) "TODAY" else "EARLIER"
+        )
+    }
+}

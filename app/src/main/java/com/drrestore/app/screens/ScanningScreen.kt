@@ -55,6 +55,15 @@ import com.drrestore.app.ui.theme.PrimaryMint
 import com.drrestore.app.ui.theme.SurfaceContainerDark
 import com.drrestore.app.ui.theme.SurfaceHighestDark
 import kotlinx.coroutines.delay
+import com.drrestore.app.permissions.AccessLevel
+import com.drrestore.app.permissions.AccessStatus
+import com.drrestore.app.scan.ScanEngine
+import com.drrestore.app.scan.ScanProgress
+import com.drrestore.app.scan.ScanStore
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val TOTAL_FILES = 1245
 
@@ -69,19 +78,16 @@ fun ScanningScreen(
     onComplete: () -> Unit,
     onDemoNote: (String) -> Unit
 ) {
-    var progress by remember { mutableFloatStateOf(0f) }
-    var found by remember { mutableIntStateOf(0) }
     var showCancel by remember { mutableStateOf(false) }
-    var photos by remember { mutableIntStateOf(0) }
-    var others by remember { mutableIntStateOf(0) }
-    var pathIndex by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
 
-    val paths = listOf(
-        "/storage/emulated/0/DCIM/Camera",
-        "/storage/emulated/0/Pictures/Screenshots",
-        "/storage/emulated/0/Download",
-        "/storage/emulated/0/Android/media/com.whatsapp"
-    )
+    // Real progress from the scanner (see ScanEngine). Never simulated.
+    val scanProgress by ScanStore.progress.collectAsState()
+    val progress = scanProgress.fraction
+    val found = scanProgress.candidates
+    val photos = scanProgress.photos
+    val others = found - photos
+    val currentPath = scanProgress.currentPath.ifBlank { "Starting scan…" }
 
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
@@ -89,15 +95,17 @@ fun ScanningScreen(
     )
 
     LaunchedEffect(Unit) {
-        val steps = 60
-        for (i in 1..steps) {
-            delay(90)
-            progress = i / steps.toFloat()
-            found = (TOTAL_FILES * progress).toInt()
-            photos = (428 * progress).toInt()
-            others = found - photos
-            pathIndex = (i / 15) % paths.size
+        if (AccessStatus.read(context).level != AccessLevel.FULL) {
+            onDemoNote("Scanning needs All files access. Allow it in Storage access first.")
+            onBack()
+            return@LaunchedEffect
         }
+        ScanStore.publishProgress(ScanProgress(running = true))
+        // Cancelling this screen cancels the coroutine: nothing is committed.
+        val result = withContext(Dispatchers.IO) {
+            ScanEngine.scan { ScanStore.publishProgress(it) }
+        }
+        ScanStore.commit(result)
         onComplete()
     }
 
@@ -243,7 +251,7 @@ fun ScanningScreen(
                         color = OnSurfaceMuted,
                         letterSpacing = 1.sp
                     )
-                    Text(paths[pathIndex], style = MaterialTheme.typography.bodyMedium)
+                    Text(currentPath, style = MaterialTheme.typography.bodyMedium)
                 }
             }
 

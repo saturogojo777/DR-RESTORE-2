@@ -49,6 +49,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.drrestore.app.data.Confidence
+import com.drrestore.app.restore.Restorer
+import com.drrestore.app.scan.ScanStore
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import com.drrestore.app.data.DemoState
 import com.drrestore.app.data.RecoveredFile
 import com.drrestore.app.data.ResultTab
@@ -66,7 +71,7 @@ import com.drrestore.app.ui.theme.SurfaceHighDark
 import com.drrestore.app.ui.theme.WarningAmber
 import com.drrestore.app.ui.theme.WarningContainer
 
-private const val DESTINATION = "Pictures / DR-RESTORE"
+private const val DESTINATION = "Download / DR-RESTORE"
 private const val PAGE_SIZE = 8
 
 /**
@@ -86,6 +91,8 @@ fun ResultsScreen(
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var showRestoreDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     val emptyLists = DemoState.emptyLists
     val showError = DemoState.resultsError
@@ -98,7 +105,7 @@ fun ResultsScreen(
         loading = false
     }
 
-    val allForTab: List<RecoveredFile> = if (emptyLists) emptyList() else com.drrestore.app.data.DemoData.filesFor(tab)
+    val allForTab: List<RecoveredFile> = if (emptyLists) emptyList() else ScanStore.visibleFiles(tab)
     val visibleItems = allForTab.take(shownCount)
     val selectedItems = allForTab.filter { it.id in selectedIds }
     val selectedBytes = selectedItems.sumOf { it.sizeLabel.toBytesApprox() }
@@ -185,7 +192,7 @@ fun ResultsScreen(
             item {
                 Text(
                     if (emptyLists) "0 recoverable items"
-                    else "${com.drrestore.app.data.DemoData.allFiles.size} recoverable items",
+                    else "${ScanStore.totalCount()} recoverable items",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -195,11 +202,11 @@ fun ResultsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        "Last scan · Today, 10:24",
+                        "Last scan · ${ScanStore.lastScanLabel() ?: "Demo data · Today, 10:24"}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = OnSurfaceMuted
                     )
-                    DemoDataChip()
+                    if (!ScanStore.hasRealScan) DemoDataChip()
                 }
                 if (selectionMode) {
                     Spacer(Modifier.height(8.dp))
@@ -249,7 +256,7 @@ fun ResultsScreen(
                                 )
                                 Text(
                                     if (emptyLists) "0 items"
-                                    else "${com.drrestore.app.data.DemoData.filesFor(t).size} items",
+                                    else "${ScanStore.visibleFiles(t).size} items",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = OnSurfaceMuted
                                 )
@@ -514,12 +521,14 @@ fun ResultsScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        val ids = selectedIds.toList()
                         showRestoreDialog = false
                         selectionMode = false
                         selectedIds = emptySet()
-                        onDemoNote(
-                            "Demo: restore runs in Phase 3 (new file, no overwrite)"
-                        )
+                        scope.launch {
+                            val outcomes = Restorer.restoreIds(context, ids)
+                            onDemoNote(Restorer.summarize(outcomes))
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = PrimaryMint,
