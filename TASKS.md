@@ -95,7 +95,7 @@ Legend: [x] done · [~] in progress · [ ] pending
 - [x] SMS: user-selected XML backup import (SMS Backup & Restore layout), 25 MB and 50k message limits, skipped-row count
 - [x] SMS: export of the imported messages to a file the user chooses (never reads the inbox)
 - [x] Analysis SMS section shows the imported file; demo only when nothing was imported
-- [ ] CI build green for Phase 4 commit
+- [x] CI build green for Phase 4 commit (run 51815310408 on c41d94a; APK publish run12 on apk-artifacts 2824bed)
 - [ ] Device verification: enable notification access, send a WhatsApp message, dismiss it — Phase 5
 - [ ] Gap: no in-app control to clear observed messages yet
 - [ ] Gap: CSV and JSON backup import not implemented (XML only, stated in the UI)
