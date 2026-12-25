@@ -52,9 +52,9 @@ object ScopeStore {
             updated.add(uri.toString())
             prefs(context).edit().putStringSet(KEY_FOLDERS, updated).apply()
             true
-        } catch (_: SecurityException) {
+        } catch (ignored: SecurityException) {
             false
-        } catch (_: IllegalArgumentException) {
+        } catch (ignored: IllegalArgumentException) {
             false
         }
     }

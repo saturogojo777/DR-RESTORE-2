@@ -103,13 +103,13 @@ object AccessStatus {
         return try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
-        } catch (_: ActivityNotFoundException) {
+        } catch (ignored: ActivityNotFoundException) {
             try {
                 context.startActivity(
                     appDetailsIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
                 true
-            } catch (_: ActivityNotFoundException) {
+            } catch (ignored: ActivityNotFoundException) {
                 false
             }
         }
