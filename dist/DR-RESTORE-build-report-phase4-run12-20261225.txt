@@ -1,0 +1,23 @@
+DR-RESTORE - Phase 4 build report (run 12)
+Date: 2026-12-25 (UTC)
+Branch: arena/a7f49ed6-dr-restore-2
+Commit: c41d94a (code), d47b39e (docs/evidence)
+CI run: 51815310408 - build SUCCESS, publish SUCCESS (apk-artifacts 2824bed)
+APK: DR-RESTORE-debug-v0.1.0+run12-20261225.apk
+Size: 17042837 bytes
+SHA-256: dba6df3ba9c5ccd6adcd3470dcb912bb31203afa32dfac46985157fb7f1a1360
+Verification: zip OK, 120 entries; manifest has WhatsAppListener service
+  (BIND_NOTIFICATION_LISTENER_SERVICE), MANAGE_EXTERNAL_STORAGE;
+  dex contains WhatsAppListener, ObservedStore, SmsBackup.
+Drive (DR-RESTORE - Builds):
+  APK  17kWYfAOjwFph054ZuSd5FNfQyxPbjJOn
+  SHA  1tMtdcg7ED8d5V4828cHDwa1s3x6O6aZb
+
+Status:
+  REAL (code): notification listener limited to WhatsApp packages; observed store (capped 500);
+               SMS XML import/export through SAF.
+  NOT VERIFIED ON DEVICE: listener receives WhatsApp notifications; dismissal marks Deleted;
+               SMS import of a real backup file.
+  DEMO: Analysis file-scan results; restore history.
+Known limits: no inbox read/write (needs SMS app role); CSV/JSON import not implemented;
+  no in-app clear for observed messages.
