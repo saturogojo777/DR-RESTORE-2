@@ -1,0 +1,47 @@
+DR-RESTORE — BUILD REPORT (Phase 1)
+====================================
+Date (UTC):      2026-12-25
+App:             DR-RESTORE 0.1.0 (versionCode 1)
+Type:            Debug APK (UI-first demo build)
+Built by:        GitHub Actions — run 51771504848 (push 91fefa6)
+Runner:          ubuntu-latest, Temurin JDK 17, Gradle 8.9 (wrapper)
+Job:             Build debug APK — SUCCESS in 5m23s (first try overall: run 1
+                 also succeeded in 3m26s; run 2 added APK publishing)
+Workflow:        .github/workflows/build.yml
+
+Artifact:        DR-RESTORE-debug-v0.1.0+run2-20261225.apk
+Size:            16,976,770 bytes (~16.2 MB)
+SHA-256:         581d04264a64c1934b721aa4be30282dc82dbd64749f5d70115d31a690704c34
+Integrity:       ZIP test passed; 117 entries; AndroidManifest.xml,
+                 classes.dex, resources.arsc, native libs present.
+
+Build evidence:
+  - Compile: Kotlin 2.0.21 + Compose compiler plugin, AGP 8.7.2
+  - :app:assembleDebug exited 0 on CI (log: gh run view 51771504848 --log)
+  - Gradle Actions cache note: cache restore 400 warning is non-fatal;
+    build completed from scratch.
+  - Unit tests: junit scaffold present (no UI tests yet — Phase 5).
+
+What this build contains (Phase 1 — UI-first):
+  All 13 sections in order, Navigation-Compose graph, bottom nav
+  (Home/Recovered/Settings), source tabs, full-screen preview with
+  pinch-zoom/pan, multi-select + restore confirmation dialog, WhatsApp setup,
+  observed-message list + thread, SMS/backup + file analysis, settings,
+  list-specific empty states (13A-E), loading skeletons, S02 error preview,
+  confidence+source badges everywhere, honest-scope copy, Demo data labels.
+
+What it does NOT contain yet (Phases 2-5):
+  Real Android permissions flows, actual storage scanner, real restore
+  transactions, notification listener, SMS import/export, emulator
+  screenshot verification, release signing/AAB.
+
+Local-build note:
+  This sandbox cannot reach services.gradle.org / Maven Central /
+  Google Maven / dl.google.com, so the APK was produced by GitHub Actions
+  CI and fetched from the additive `apk-artifacts` branch over git.
+
+Drive folder:    DR-RESTORE - Builds
+                 https://drive.google.com/drive/folders/14Wxv2LWMxKVJGd_MiodlA9YkblK7L9hf
+Design source:   https://drive.google.com/drive/folders/1Mr9iMAcg5jt0Bjna7W9DIvXY3U86hRo1 (read-only)
+Repository:      https://github.com/saturogojo777/DR-RESTORE-2 (private)
+                 branch arena/a7f49ed6-dr-restore-2

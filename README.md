@@ -59,13 +59,23 @@ messages (see `ui/components/Components.kt`).
 - **Project location:** `/home/user/DR-RESTORE-2` (branch
   `arena/a7f49ed6-dr-restore-2`)
 - **GitHub:** https://github.com/saturogojo777/DR-RESTORE-2 (private)
-- **APK:** GitHub Actions workflow `.github/workflows/build.yml` builds
-  `app-debug.apk` on every push; artifact `DR-RESTORE-debug-apk`. Release
-  copies are uploaded versioned to the Google Drive folder
-  **DR-RESTORE - Builds**.
+- **CI:** `.github/workflows/build.yml` — runs
+  `51770833171` ✅ 3m26s and `51771504848` ✅ 5m23s (JDK 17, Gradle 8.9,
+  `:app:assembleDebug` exit 0). APKs are also published additively on the
+  `apk-artifacts` branch (fetchable via git).
+- **APK (Drive):**
+  [DR-RESTORE-debug-v0.1.0+run2-20261225.apk](https://drive.google.com/file/d/18O9llTD-DNmbKVxlKnV8vFuDOLVKcbj_/view)
+  — 16,976,770 bytes, SHA-256
+  `581d04264a64c1934b721aa4be30282dc82dbd64749f5d70115d31a690704c34`
+- **Drive folder (versioned artifacts):**
+  [DR-RESTORE - Builds](https://drive.google.com/drive/folders/14Wxv2LWMxKVJGd_MiodlA9YkblK7L9hf)
+  (APK + SHA256 + build report)
+- **Integrity:** ZIP test OK, 117 entries, `AndroidManifest.xml`,
+  `classes.dex`, `resources.arsc` present.
 - **Local build note:** this sandbox can only reach github.com / npm / pypi —
   Gradle, Maven Central, Google Maven and dl.google.com are blocked, so the
-  APK is produced by CI (documented limitation, not a claim of local build).
+  APK is produced by CI and fetched from `apk-artifacts` (documented
+  limitation, not a claim of local build).
 
 ### Build commands (any machine with JDK 17)
 
