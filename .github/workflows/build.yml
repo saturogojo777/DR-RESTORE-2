@@ -58,21 +58,23 @@ jobs:
       - name: Publish APK to apk-artifacts branch
         run: |
           set -euo pipefail
-          APK=$(ls app/build/outputs/apk/debug/*.apk | head -n1)
+          APK=$(realpath "$(ls app/build/outputs/apk/debug/*.apk | head -n1)")
           BASENAME="DR-RESTORE-debug-v0.1.0+run${GITHUB_RUN_NUMBER}-$(date -u +%Y%m%d).apk"
           STAGE=$(mktemp -d)
-          cp "$APK" "$STAGE/$BASENAME"
-          echo "sha256 $(sha256sum "$STAGE/$BASENAME" | cut -d' ' -f1)  $BASENAME" > "$STAGE/SHA256.txt"
           cd "$STAGE"
           git init -q
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          # Check out the existing branch FIRST, then add files. Copying before
+          # checkout made git refuse to overwrite the tracked files in the branch.
           if git fetch -q origin apk-artifacts; then
             git checkout -q -b apk-artifacts FETCH_HEAD
           else
             git checkout -q -b apk-artifacts
           fi
+          cp "$APK" "$STAGE/$BASENAME"
+          echo "sha256 $(sha256sum "$STAGE/$BASENAME" | cut -d' ' -f1)  $BASENAME" > "$STAGE/${BASENAME%.apk}.sha256.txt"
           git add -A
           if git diff --cached --quiet; then
             echo "No changes to publish"
