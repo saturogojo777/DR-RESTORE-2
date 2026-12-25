@@ -35,6 +35,19 @@ Legend: [x] done · [~] in progress · [ ] pending
 - [x] Upload APK + SHA256 + build report to Drive "DR-RESTORE - Builds" (versioned, no overwrites)
 - [ ] Emulator screenshots vs mockups (deferred to Phase 5 — no local SDK/emulator)
 
+## Phase 2 — Real permissions & storage access
+- [x] Manifest: READ_EXTERNAL_STORAGE (≤32), READ_MEDIA_IMAGES/VIDEO (33+), MANAGE_EXTERNAL_STORAGE
+- [x] AccessStatus: real checks — Environment.isExternalStorageManager (11+), media runtime grants, notification-listener enabled (own package only)
+- [x] Settings intents: MANAGE_APP_ALL_FILES_ACCESS_PERMISSION (11+) with app-details fallback; notification listener settings
+- [x] Live refresh on ON_RESUME (rememberAccessSnapshot) — returning from Settings updates UI
+- [x] Runtime media permission request (RequestMultiplePermissions), denied state handled
+- [x] Limited path: photo picker (PickVisualMedia multi) + folder picker (OpenDocumentTree, persistable grant, persisted)
+- [x] Home banner, Settings permission rows, WhatsApp setup button now use real status (DemoState.storageAccessLevel removed)
+- [ ] CI build green for Phase 2 commit
+- [ ] Device verification (emulator) — deferred to Phase 5; not yet run
+- [ ] Known gap: notification listener service is Phase 4; notification access shows "Not enabled" until then
+- [ ] Known gap: Android 14+ partial photo selection (READ_MEDIA_VISUAL_USER_SELECTED) reports as not granted; picker path covers it
+
 ## Phase 2 — Permissions & storage [ ]
 - [ ] All-files-access settings flow + Environment.isExternalStorageManager() status on resume
 - [ ] Photo/folder picker limited path

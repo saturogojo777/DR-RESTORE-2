@@ -38,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import com.drrestore.app.permissions.AccessStatus
 import com.drrestore.app.ui.theme.OnSurfaceMuted
 import com.drrestore.app.ui.theme.PrimaryMint
 import com.drrestore.app.ui.theme.SecondaryContainerDark
@@ -56,6 +58,7 @@ fun WhatsAppSetupScreen(
     onOpenMessages: () -> Unit,
     onDemoNote: (String) -> Unit
 ) {
+    val context = LocalContext.current
     Column(
         Modifier
             .fillMaxSize()
@@ -173,9 +176,11 @@ fun WhatsAppSetupScreen(
 
             Button(
                 onClick = {
-                    onDemoNote(
-                        "Demo build: Phase 2 opens Android notification access settings"
+                    val opened = AccessStatus.open(
+                        context,
+                        AccessStatus.notificationListenerIntent()
                     )
+                    if (!opened) onDemoNote("Couldn't open notification access on this device.")
                 },
                 modifier = Modifier
                     .fillMaxWidth()

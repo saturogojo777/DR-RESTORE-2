@@ -16,8 +16,6 @@ object DemoState {
     /** When true the results list renders the read-error state (S02 preview). */
     var resultsError by mutableStateOf(false)
 
-    /** Storage access simulation for the Phase-1 UI: 0 = not granted, 1 = denied, 2 = granted. */
-    var storageAccessLevel by mutableStateOf(0)
 }
 
 object DemoData {

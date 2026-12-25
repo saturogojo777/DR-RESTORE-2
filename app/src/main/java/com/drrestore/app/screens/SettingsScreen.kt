@@ -43,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.drrestore.app.data.DemoData
 import com.drrestore.app.data.DemoState
+import com.drrestore.app.permissions.AccessLevel
+import com.drrestore.app.permissions.rememberAccessSnapshot
 import com.drrestore.app.ui.components.DemoDataChip
 import com.drrestore.app.ui.components.RecoverBadges
 import com.drrestore.app.ui.components.RecoveryMessageState
@@ -66,7 +68,10 @@ fun SettingsScreen(
     onGoRecovery: () -> Unit,
     onDemoNote: (String) -> Unit
 ) {
-    val granted = DemoState.storageAccessLevel == 2
+    // Real system status, re-read on every resume.
+    val access = rememberAccessSnapshot().value
+    val level = access.level
+    val granted = level == AccessLevel.FULL
     val empty = DemoState.emptyLists
 
     Column(
@@ -130,22 +135,28 @@ fun SettingsScreen(
             PermissionRow(
                 icon = Icons.Outlined.Lock,
                 title = "Storage access",
-                status = if (granted) "Granted · Review anytime" else "Limited · Review access",
+                status = when (level) {
+                    AccessLevel.FULL -> "Granted · Review anytime"
+                    AccessLevel.MEDIA -> "Photos & videos only"
+                    AccessLevel.NONE -> "Limited · Review access"
+                },
                 statusColor = if (granted) PrimaryMint else WarningAmber,
                 onClick = onOpenStorage
             )
             PermissionRow(
                 icon = Icons.Outlined.Image,
                 title = "Photos & videos",
-                status = "Selected photos",
-                statusColor = PrimaryMint,
-                onClick = { onDemoNote("Demo: photo picker settings arrive in Phase 2") }
+                status = if (access.mediaRead) "Allowed · Review anytime"
+                else "Not allowed · Pick items instead",
+                statusColor = if (access.mediaRead) PrimaryMint else WarningAmber,
+                onClick = onOpenStorage
             )
             PermissionRow(
                 icon = Icons.Outlined.NotificationsNone,
                 title = "Notification access",
-                status = "Enabled · WhatsApp only",
-                statusColor = PrimaryMint,
+                status = if (access.notificationListener) "Enabled · WhatsApp only"
+                else "Not enabled · Set up in WhatsApp",
+                statusColor = if (access.notificationListener) PrimaryMint else WarningAmber,
                 onClick = onOpenWhatsSetup
             )
 

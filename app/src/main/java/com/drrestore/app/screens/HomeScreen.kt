@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.drrestore.app.data.DemoData
 import com.drrestore.app.data.DemoState
+import com.drrestore.app.permissions.AccessLevel
+import com.drrestore.app.permissions.rememberAccessSnapshot
 import com.drrestore.app.ui.components.DemoDataChip
 import com.drrestore.app.ui.components.RecoverBadges
 import com.drrestore.app.ui.components.ThumbnailBox
@@ -69,7 +71,10 @@ fun HomeScreen(
     onPreview: (String) -> Unit,
     onDemoNote: (String) -> Unit
 ) {
-    val granted = DemoState.storageAccessLevel == 2
+    // Real system status, re-read on every resume (not demo state).
+    val access = rememberAccessSnapshot().value
+    val level = access.level
+    val granted = level == AccessLevel.FULL
 
     Column(
         Modifier
@@ -149,14 +154,20 @@ fun HomeScreen(
                     )
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (granted) "Full access granted · Review anytime"
-                            else "Limited access · Review permissions",
+                            when (level) {
+                                AccessLevel.FULL -> "Full access granted · Review anytime"
+                                AccessLevel.MEDIA -> "Photos & videos only · Review access"
+                                AccessLevel.NONE -> "Limited access · Review permissions"
+                            },
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            if (granted) "Readable shared storage can be scanned."
-                            else "Choose the folders we can scan.",
+                            when (level) {
+                                AccessLevel.FULL -> "Readable shared storage can be scanned."
+                                AccessLevel.MEDIA -> "Photos and videos can be scanned. Full scan needs All files access."
+                                AccessLevel.NONE -> "Pick photos or folders, or allow access."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = OnSurfaceMuted
                         )
