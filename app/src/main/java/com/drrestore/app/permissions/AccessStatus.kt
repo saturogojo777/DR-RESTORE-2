@@ -67,9 +67,11 @@ object AccessStatus {
      * always false, which the UI reports honestly.
      */
     fun hasNotificationListener(context: Context): Boolean {
+        // Settings.Secure.ENABLED_NOTIFICATION_LISTENERS is a hidden API constant,
+        // so the public key name is used directly.
         val enabled = Settings.Secure.getString(
             context.contentResolver,
-            Settings.Secure.ENABLED_NOTIFICATION_LISTENERS
+            "enabled_notification_listeners"
         ).orEmpty()
         return enabled
             .split(":")
