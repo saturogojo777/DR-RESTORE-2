@@ -1,0 +1,55 @@
+DR-RESTORE — BUILD REPORT (Phase 3: accessible scanning & safe restore)
+======================================================================
+Date (UTC):      2026-12-25
+App:             DR-RESTORE 0.1.0 (versionCode 1)
+Type:            Debug APK
+Source commit:   fe0c2bd (branch arena/a7f49ed6-dr-restore-2)
+CI run:          51814219530 — Build debug APK: SUCCESS
+                 (JDK 17, Gradle 8.9, :app:assembleDebug exit 0,
+                  artifact upload SUCCESS, APK publish to apk-artifacts SUCCESS)
+                 Compiled on the first attempt.
+Artifact:        DR-RESTORE-debug-v0.1.0+run10-20261225.apk
+Size:            17,026,234 bytes
+SHA-256:         959739f0b2d5faea70a3280eb577a677982097321ad1c01bf9f7e535ab31abc8
+Integrity:       ZIP test OK; 119 entries; manifest contains
+                 MANAGE_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE (<=29),
+                 READ_MEDIA_IMAGES.
+
+What Phase 3 does (REAL code paths):
+  - ScanEngine walks shared storage (needs All files access) breadth-first.
+    Skips Android/data and Android/obb; does not follow symlinks; stops at
+    300,000 files or 30,000 folders and reports "limit reached".
+  - Classification from the filesystem:
+      trash     = files inside trash folders or named .trashed-*
+      hidden    = dot files and files inside dot folders
+      cache     = files inside cache folders
+      thumbnail = files inside thumbnail folders (confidence thumbnail-only)
+    Confidence: intact (bytes readable), partial (zero bytes), thumbnail-only.
+  - Live progress: candidates, photos, unreadable count, current path.
+    The bar is an honest folder-based estimate, not a file count.
+  - Cancel: leaving the Scanning screen cancels the coroutine; nothing is
+    committed.
+  - Results tabs, counts and title come from the latest real scan. Demo data
+    shows only when no real scan exists (labeled DEMO).
+  - Restorer copies to Download/DR-RESTORE/:
+      collision-safe names ("name (1).ext"), never overwrites,
+      writes "<name>.part" first, checks byte count before rename,
+      deletes .part on failure or cancel, never touches the original.
+  - Results restore confirm and Preview Restore call the real Restorer.
+    Demo items are refused with an explicit message.
+
+NOT verified in Phase 3 (honest):
+  - No device or emulator run yet (Phase 5). Scan speed, real trash/cache
+    contents, and restore output have NOT been observed on a phone.
+  - Carved source is not implemented; Analysis still shows demo entries.
+  - Picked folders (Phase 2 grants) are not scanned yet; the scan uses the
+    filesystem root.
+  - Media-only permission (no All files access) cannot scan; the screen
+    sends the user back to Storage access.
+  - Per-item outcomes are summarized as counts in the snackbar; the Settings
+    restore history still shows demo entries.
+  - Pre-Android 11 restore needs the legacy write permission. Requested only
+    through the media permission group; not tested on a device.
+
+Repository:      https://github.com/saturogojo777/DR-RESTORE-2 (private)
+Design source:   https://drive.google.com/drive/folders/1Mr9iMAcg5jt0Bjna7W9DIvXY3U86hRo1 (read-only)

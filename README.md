@@ -63,6 +63,10 @@ messages (see `ui/components/Components.kt`).
   `51770833171` ✅ 3m26s and `51771504848` ✅ 5m23s (JDK 17, Gradle 8.9,
   `:app:assembleDebug` exit 0). APKs are also published additively on the
   `apk-artifacts` branch (fetchable via git).
+- **Phase 3 build:** CI run `51814219530` ✅ (commit `fe0c2bd`, compiled first try).
+  APK `DR-RESTORE-debug-v0.1.0+run10-20261225.apk`, SHA-256
+  `959739f0b2d5faea70a3280eb577a677982097321ad1c01bf9f7e535ab31abc8`.
+  Real scanner and restore are compile-verified; device runs are Phase 5.
 - **Phase 2 build:** CI run `51799153242` ✅ (build + publish). APK
   `DR-RESTORE-debug-v0.1.0+run8-20261225.apk`, SHA-256
   `f419f01ebb4fb958204e1d899978209e4cfa6a00b3c872358e90771c180538f4`.
