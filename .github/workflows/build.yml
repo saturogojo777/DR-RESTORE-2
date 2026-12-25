@@ -36,7 +36,11 @@ jobs:
         if: failure()
         run: |
           if [ -f build.log ]; then
-            grep -E '^e: |What went wrong|^> ' build.log | head -30 | while IFS= read -r line; do
+            {
+              grep -vE '^> Task' build.log | grep -E 'e: |What went wrong|FAILURE|Execution failed|Caused by|ERROR|error' -A3 | head -40
+              echo '--- log tail ---'
+              tail -n 30 build.log
+            } | while IFS= read -r line; do
               msg=$(printf '%s' "$line" | sed -E 's#file:///[^ ]*/app/src/#app/src/#' | sed -e 's/%/%25/g' -e 's/\r/%0D/g')
               echo "::error title=build-detail::$msg"
             done
