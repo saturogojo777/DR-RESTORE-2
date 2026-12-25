@@ -103,7 +103,7 @@ fun ScanningScreen(
         ScanStore.publishProgress(ScanProgress(running = true))
         // Cancelling this screen cancels the coroutine: nothing is committed.
         val result = withContext(Dispatchers.IO) {
-            ScanEngine.scan { ScanStore.publishProgress(it) }
+            ScanEngine.scan(context) { ScanStore.publishProgress(it) }
         }
         ScanStore.commit(result)
         onComplete()

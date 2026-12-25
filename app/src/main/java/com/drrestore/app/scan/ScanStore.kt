@@ -1,5 +1,6 @@
 package com.drrestore.app.scan
 
+import android.content.Context
 import android.os.Environment
 import com.drrestore.app.data.Confidence
 import com.drrestore.app.data.DemoData
@@ -35,7 +36,14 @@ data class ScannedFile(
     val source: Source,
     val confidence: Confidence,
     val isVideo: Boolean,
-    val isThumbnail: Boolean
+    val isThumbnail: Boolean,
+    /** From magic bytes, e.g. "JPEG". Null when the header is unknown. */
+    val detectedType: String? = null,
+    val integrity: Integrity = Integrity.UNKNOWN,
+    /** Human label for the detail line, e.g. "JPEG · name does not match". */
+    val typeLabel: String? = null,
+    /** True when the item came from MediaStore's trash rather than a folder walk. */
+    val fromMediaTrash: Boolean = false
 )
 
 data class ScanProgress(
@@ -86,9 +94,19 @@ object ScanEngine {
      * Breadth-first walk. Cancellation is checked on every directory, so leaving
      * the Scanning screen stops the walk without committing partial results.
      */
-    suspend fun scan(onProgress: (ScanProgress) -> Unit): ScanResult {
+    suspend fun scan(context: Context, onProgress: (ScanProgress) -> Unit): ScanResult {
         val base = root
         val found = ArrayList<ScannedFile>()
+        // Absolute paths already added, so MediaStore trash and the folder walk never double-count.
+        val seenPaths = HashSet<String>()
+        for (row in MediaTrash.rows(context)) {
+            val f = File(row.path)
+            if (!f.isFile || !f.canRead()) continue
+            if (!seenPaths.add(f.absolutePath)) continue
+            val item = describe(f, Source.Trash, isThumb = false, index = found.size)
+                .copy(fromMediaTrash = true, lastModified = if (row.modifiedMillis > 0) row.modifiedMillis else f.lastModified())
+            found.add(item)
+        }
         val queue = ArrayDeque<DirCtx>()
         queue.add(DirCtx(base, trash = false, cache = false, thumb = false, hidden = false))
 
@@ -131,6 +149,7 @@ object ScanEngine {
                             )
                         )
                     } else {
+                        if (!seenPaths.add(child.absolutePath)) continue
                         val item = classify(child, ctx, found.size) ?: continue
                         if (!child.canRead()) {
                             unreadable++
@@ -199,13 +218,30 @@ object ScanEngine {
             ctx.hidden || lname.startsWith(".") -> Source.Hidden
             else -> return null
         }
+        return describe(file, source, isThumb, index)
+    }
+
+    /**
+     * Builds the item and reads its header and end marker. Thumbnails skip the
+     * signature check: they are already labeled thumbnail-only.
+     */
+    private fun describe(file: File, source: Source, isThumb: Boolean, index: Int): ScannedFile {
         val size = file.length()
+        val sig = if (!isThumb && size > 0L) FileSignature.inspect(file) else null
+        val truncated = sig?.integrity == Integrity.TRUNCATED
         val confidence = when {
             isThumb -> Confidence.ThumbnailOnly
-            size == 0L -> Confidence.Partial
+            size == 0L || truncated -> Confidence.Partial
             else -> Confidence.Intact
         }
-        val ext = lname.substringAfterLast('.', "")
+        val ext = file.name.lowercase(Locale.ROOT).substringAfterLast('.', "")
+        val typeLabel = sig?.detectedType?.let { type ->
+            buildList {
+                add(type)
+                if (sig?.integrity == Integrity.HEADER_MISMATCH) add("name does not match contents")
+                if (truncated) add("end marker missing")
+            }.joinToString(" · ")
+        }
         return ScannedFile(
             id = "pending_$index",
             file = file,
@@ -215,7 +251,10 @@ object ScanEngine {
             source = source,
             confidence = confidence,
             isVideo = ext in videoExt,
-            isThumbnail = isThumb
+            isThumbnail = isThumb,
+            detectedType = sig?.detectedType,
+            integrity = sig?.integrity ?: Integrity.UNKNOWN,
+            typeLabel = typeLabel
         )
     }
 
@@ -299,7 +338,8 @@ object ScanStore {
             confidence = confidence,
             source = source,
             isVideo = isVideo,
-            groupLabel = if (isToday) "TODAY" else "EARLIER"
+            groupLabel = if (isToday) "TODAY" else "EARLIER",
+            typeLabel = typeLabel
         )
     }
 }

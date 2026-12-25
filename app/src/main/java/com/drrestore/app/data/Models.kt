@@ -39,9 +39,11 @@ data class RecoveredFile(
     val confidence: Confidence,
     val source: Source,
     val isVideo: Boolean = false,
-    val groupLabel: String = "TODAY"
+    val groupLabel: String = "TODAY",
+    val typeLabel: String? = null
 ) {
-    val metadata: String get() = "$sizeLabel · $dateLabel · $pathLabel"
+    val metadata: String
+        get() = listOfNotNull(sizeLabel, dateLabel, pathLabel, typeLabel).joinToString(" · ")
 }
 
 data class ObservedMessage(
@@ -88,5 +90,7 @@ data class RestoredEntry(
     val destination: String,
     val whenLabel: String,
     val confidence: Confidence,
-    val source: Source
+    val source: Source,
+    /** Short SHA-256 of the restored bytes, for proof the copy matches. Null for demo rows. */
+    val hashLabel: String? = null
 )

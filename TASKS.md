@@ -101,3 +101,13 @@ Legend: [x] done · [~] in progress · [ ] pending
 - [ ] Gap: CSV and JSON backup import not implemented (XML only, stated in the UI)
 - [ ] Gap: SMS inbox read/write NOT implemented; writing needs the default SMS app role, which is not requested
 - [ ] Gap: file analysis (carved) is still demo data
+
+## Pro upgrade (after comparison with open-source recovery apps)
+- [x] MediaStore system trash (Android 11+), deduped with folder walk (see docs/SECTION_COMPARISON.md)
+- [x] Magic-byte signature: detected type, name/contents mismatch, end-marker truncation heuristic
+- [x] Restore: free-space preflight, SHA-256 per restored file, mtime restored, partial history on cancel
+- [x] Persisted restore history (replaces demo rows in Settings when real restores exist)
+- [x] CSV manifest per restore run in Download/DR-RESTORE/
+- [ ] Gap: Home recent restore still demo; file analysis (section 11) still demo
+- [ ] Gap: orphan-thumbnail detection, duplicate finder, SAF-picked folder scan
+- [ ] Gap: none of the above verified on a device (Phase 5)

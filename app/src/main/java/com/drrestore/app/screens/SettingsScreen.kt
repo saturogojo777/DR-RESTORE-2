@@ -45,6 +45,8 @@ import com.drrestore.app.data.DemoData
 import com.drrestore.app.data.DemoState
 import com.drrestore.app.permissions.AccessLevel
 import com.drrestore.app.permissions.rememberAccessSnapshot
+import com.drrestore.app.restore.RestoreHistory
+import com.drrestore.app.restore.toEntry
 import com.drrestore.app.ui.components.DemoDataChip
 import com.drrestore.app.ui.components.RecoverBadges
 import com.drrestore.app.ui.components.RecoveryMessageState
@@ -210,7 +212,12 @@ fun SettingsScreen(
 
             SectionLabel("RESTORE HISTORY")
 
-            if (empty || DemoData.restored.isEmpty()) {
+            // Real restores first. Demo rows only when no real restore exists, and they are labeled.
+            val realRestores: List<com.drrestore.app.data.RestoredEntry> =
+                if (empty) emptyList() else RestoreHistory.load().map { it.toEntry() }
+            val restoreRows: List<com.drrestore.app.data.RestoredEntry> =
+                if (empty) emptyList() else realRestores.ifEmpty { DemoData.restored }
+            if (restoreRows.isEmpty()) {
                 // 13E — restore-history empty state
                 Surface(color = SurfaceContainerDark, shape = RoundedCornerShape(18.dp)) {
                     RecoveryMessageState(
@@ -227,7 +234,8 @@ fun SettingsScreen(
                     )
                 }
             } else {
-                DemoData.restored.forEach { entry ->
+                if (realRestores.isEmpty()) DemoDataChip()
+                restoreRows.forEach { entry ->
                     Surface(color = SurfaceContainerDark, shape = RoundedCornerShape(16.dp)) {
                         Column(
                             Modifier
@@ -242,6 +250,13 @@ fun SettingsScreen(
                                 color = OnSurfaceMuted
                             )
                             RecoverBadges(entry.confidence, entry.source)
+                            entry.hashLabel?.let {
+                                Text(
+                                    "Verified copy · $it",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = OnSurfaceMuted
+                                )
+                            }
                         }
                     }
                 }

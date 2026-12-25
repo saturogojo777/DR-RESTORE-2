@@ -2,6 +2,7 @@ package com.drrestore.app.restore
 
 import android.content.Context
 import android.os.Environment
+import android.os.StatFs
 import com.drrestore.app.permissions.AccessStatus
 import com.drrestore.app.scan.ScanStore
 import com.drrestore.app.scan.ScannedFile
@@ -14,11 +15,19 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.UUID
 
 data class RestoreOutcome(
     val name: String,
     val ok: Boolean,
-    val detail: String
+    val detail: String,
+    val sha256: String? = null,
+    val restoredPath: String? = null
 )
 
 /**
@@ -26,9 +35,12 @@ data class RestoreOutcome(
  * or deletes the original.
  *
  *  - Destination: <shared storage>/Download/DR-RESTORE/
+ *  - Free space is checked first (size + 5% margin).
  *  - Collision-safe: "name.jpg" -> "name (1).jpg", "name (2).jpg", ...
- *  - Copy goes to "<name>.part" first; it is renamed only after the byte count
- *    matches the source. A failed or cancelled copy deletes its .part file.
+ *  - Copy goes to "<name>.part", is checked by size, then renamed. A failed or
+ *    cancelled copy deletes its .part file.
+ *  - SHA-256 of the copied bytes is recorded in the history and the manifest.
+ *  - Each run writes manifest-<UTC time>.csv next to the restored files.
  */
 object Restorer {
 
@@ -40,6 +52,7 @@ object Restorer {
      * with an explicit reason, so demo data is never written to disk.
      */
     suspend fun restoreIds(context: Context, ids: Collection<String>): List<RestoreOutcome> {
+        RestoreHistory.init(context)
         if (!ScanStore.hasRealScan) {
             return listOf(RestoreOutcome("—", false, "Demo items can't be restored. Run a real scan first."))
         }
@@ -47,14 +60,33 @@ object Restorer {
             return listOf(RestoreOutcome("—", false, "Restore needs All files access."))
         }
         val items = ids.mapNotNull { ScanStore.byId(it) }
+        if (items.isEmpty()) {
+            return listOf(RestoreOutcome("—", false, "Nothing selected."))
+        }
         return withContext(Dispatchers.IO) {
             val dir = destinationDir
             if (!dir.exists() && !dir.mkdirs()) {
+                return@withContext listOf(RestoreOutcome("—", false, "Couldn't create ${dir.path}"))
+            }
+            val needed = items.sumOf { it.size }
+            val free = runCatching { StatFs(dir.path).availableBytes }.getOrDefault(Long.MAX_VALUE)
+            if (free < needed + needed / 20) {
                 return@withContext listOf(
-                    RestoreOutcome("—", false, "Couldn't create ${dir.path}")
+                    RestoreOutcome("—", false, "Not enough free space. Select fewer files.")
                 )
             }
-            items.map { restoreOne(it, dir) }
+
+            val runStarted = System.currentTimeMillis()
+            val done = ArrayList<Pair<ScannedFile, RestoreOutcome>>()
+            try {
+                for (item in items) {
+                    done += item to restoreOne(item, dir)
+                }
+            } finally {
+                // Runs on cancel too, so files already copied are still in the history.
+                saveRun(dir, runStarted, done)
+            }
+            done.map { it.second }
         }
     }
 
@@ -63,7 +95,7 @@ object Restorer {
         val ok = outcomes.count { it.ok }
         val failed = outcomes.size - ok
         return if (failed == 0) {
-            "Restored $ok item(s) to Download/DR-RESTORE"
+            "Restored $ok item(s) to Download/DR-RESTORE. SHA-256 recorded."
         } else {
             "Restored $ok, failed $failed. Nothing was overwritten."
         }
@@ -77,9 +109,10 @@ object Restorer {
         val target = uniqueTarget(dir, item.name)
         val part = File(dir, target.name + ".part")
         return try {
-            copyVerified(source, part)
+            val sha = copyVerified(source, part)
+            if (item.lastModified > 0) part.setLastModified(item.lastModified)
             if (part.renameTo(target)) {
-                RestoreOutcome(item.name, true, target.name)
+                RestoreOutcome(item.name, true, target.name, sha, target.absolutePath)
             } else {
                 part.delete()
                 RestoreOutcome(item.name, false, "Couldn't finish writing ${target.name}")
@@ -108,9 +141,11 @@ object Restorer {
         return candidate
     }
 
-    private suspend fun copyVerified(source: File, destination: File) {
+    /** Copies, checks the byte count, and returns the SHA-256 of the bytes written. */
+    private suspend fun copyVerified(source: File, destination: File): String {
         val expected = source.length()
         var copied = 0L
+        val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(64 * 1024)
         FileInputStream(source).use { input ->
             FileOutputStream(destination).use { output ->
@@ -119,6 +154,7 @@ object Restorer {
                     val read = input.read(buffer)
                     if (read < 0) break
                     output.write(buffer, 0, read)
+                    digest.update(buffer, 0, read)
                     copied += read
                 }
                 output.flush()
@@ -128,5 +164,65 @@ object Restorer {
         if (copied != expected || destination.length() != expected) {
             throw IOException("Size mismatch: expected $expected bytes, copied $copied")
         }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
+
+    private fun saveRun(dir: File, runStarted: Long, done: List<Pair<ScannedFile, RestoreOutcome>>) {
+        if (done.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val records = done.map { (item, outcome) ->
+            RestoreHistory.Record(
+                id = UUID.randomUUID().toString(),
+                name = item.name,
+                restoredName = outcome.restoredPath?.let { File(it).name }.orEmpty(),
+                sizeBytes = item.size,
+                source = item.source.label,
+                confidence = item.confidence.label,
+                sha256 = outcome.sha256,
+                destination = "Download/DR-RESTORE",
+                originalPath = item.file.absolutePath,
+                whenMillis = now,
+                ok = outcome.ok,
+                detail = outcome.detail
+            )
+        }
+        RestoreHistory.append(records)
+        // Best effort: a failed manifest must not hide the restore result.
+        runCatching { writeManifest(dir, runStarted, records) }
+    }
+
+    /** CSV audit trail. Written once per run under a unique name, never overwritten. */
+    private fun writeManifest(dir: File, runStarted: Long, records: List<RestoreHistory.Record>) {
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ENGLISH)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }
+            .format(Date(runStarted))
+        var out = File(dir, "manifest-$stamp.csv")
+        var n = 2
+        while (out.exists()) {
+            out = File(dir, "manifest-$stamp-$n.csv")
+            n++
+        }
+        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ENGLISH)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }
+        val sb = StringBuilder()
+        sb.append("utc_time,status,original_name,restored_name,source,confidence,size_bytes,sha256,original_path,detail\n")
+        records.forEach { r ->
+            val row = listOf(
+                iso.format(Date(r.whenMillis)),
+                if (r.ok) "restored" else "failed",
+                r.name,
+                r.restoredName,
+                r.source,
+                r.confidence,
+                r.sizeBytes.toString(),
+                r.sha256.orEmpty(),
+                r.originalPath,
+                r.detail
+            )
+            sb.append(row.joinToString(",") { csv(it) }).append('\n')
+        }
+        out.writeText(sb.toString())
+    }
+
+    private fun csv(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
 }
