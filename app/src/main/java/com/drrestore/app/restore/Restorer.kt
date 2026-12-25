@@ -27,7 +27,9 @@ data class RestoreOutcome(
     val ok: Boolean,
     val detail: String,
     val sha256: String? = null,
-    val restoredPath: String? = null
+    val restoredPath: String? = null,
+    /** True only after the destination file was read back and its SHA-256 matched. */
+    val verified: Boolean = false
 )
 
 /**
@@ -112,7 +114,14 @@ object Restorer {
             val sha = copyVerified(source, part)
             if (item.lastModified > 0) part.setLastModified(item.lastModified)
             if (part.renameTo(target)) {
-                RestoreOutcome(item.name, true, target.name, sha, target.absolutePath)
+                // Second hash: read the finished file back and compare (two-hash protocol).
+                if (sha256Of(target) == sha) {
+                    RestoreOutcome(item.name, true, target.name, sha, target.absolutePath, verified = true)
+                } else {
+                    // Our own copy is wrong, so removing it is safe. The original is never touched.
+                    target.delete()
+                    RestoreOutcome(item.name, false, "Read-back hash differed. The copy was removed.")
+                }
             } else {
                 part.delete()
                 RestoreOutcome(item.name, false, "Couldn't finish writing ${target.name}")
@@ -139,6 +148,20 @@ object Restorer {
             n++
         }
         return candidate
+    }
+
+    /** SHA-256 of a whole file as lowercase hex. Streams, so large files are fine. */
+    fun sha256Of(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(64 * 1024)
+        FileInputStream(file).use { input ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     /** Copies, checks the byte count, and returns the SHA-256 of the bytes written. */
@@ -179,6 +202,7 @@ object Restorer {
                 source = item.source.label,
                 confidence = item.confidence.label,
                 sha256 = outcome.sha256,
+                verified = outcome.verified,
                 destination = "Download/DR-RESTORE",
                 originalPath = item.file.absolutePath,
                 whenMillis = now,
@@ -205,7 +229,7 @@ object Restorer {
         val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ENGLISH)
             .apply { timeZone = TimeZone.getTimeZone("UTC") }
         val sb = StringBuilder()
-        sb.append("utc_time,status,original_name,restored_name,source,confidence,size_bytes,sha256,original_path,detail\n")
+        sb.append("utc_time,status,original_name,restored_name,source,confidence,size_bytes,sha256,verified,original_path,detail\n")
         records.forEach { r ->
             val row = listOf(
                 iso.format(Date(r.whenMillis)),
@@ -216,6 +240,7 @@ object Restorer {
                 r.confidence,
                 r.sizeBytes.toString(),
                 r.sha256.orEmpty(),
+                if (r.verified) "yes" else "no",
                 r.originalPath,
                 r.detail
             )

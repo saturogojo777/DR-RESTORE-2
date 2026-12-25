@@ -1,0 +1,71 @@
+# Research, audit and roadmap (pro level)
+
+Date: 2026-12-25. Scope stays the same: non-root recovery of files that still
+exist on shared storage. No raw-block or deleted-flash recovery.
+
+## 1. Research (sources)
+
+**MediaStore trash (Android 11+).** MediaStore hides trashed rows by default.
+`QUERY_ARG_MATCH_TRASHED = MATCH_ONLY` returns only them. The trash is kept
+about 30 days, and `DATE_EXPIRES` gives the expiry. Sources:
+- https://developer.android.com/reference/android/provider/MediaStore
+- https://www.xda-developers.com/android-11-hidden-recycle-bin-trashed-photos-videos/
+
+**Google Play policy for `MANAGE_EXTERNAL_STORAGE` (All files access).**
+Permitted uses are file managers, backup and restore, anti-virus, document
+management, on-device search, encryption and device migration. The permission
+must be the app's core function and must be declared in the Play Console.
+Media-file access and manual file-selection use cases are NOT permitted. The
+Play Console recommends SAF or MediaStore first. Sources:
+- https://developer.android.com/training/data-storage/manage-all-files
+- https://support.google.com/googleplay/android-developer/answer/16558241?hl=en-GB
+- https://support.google.com/googleplay/android-developer/answer/10467955?hl=en
+
+**Forensic handling (secondary summaries, read NIST primary before relying on them).**
+- Hash at acquisition with SHA-256, then re-hash and compare later ("two-hash" protocol).
+- A hash match proves consistency, not provenance. Chain of custody is a separate record.
+- Write blocking is required for physical media. It is not required for our file copies.
+- Sources used: NIST SP 800-86 as summarized at
+  https://legalclarity.org/write-blockers-preserving-digital-evidence-in-forensics/ and
+  https://www.custodytrack.io/blog/chain-of-custody-best-practices-law-enforcement
+
+**Open-source comparators.** See docs/SECTION_COMPARISON.md. Code read: rescata
+(MediaStore trash, all-ID check), android-file-recovery (free-space preflight,
+`.part` plus rename, mtime). Partial read: Mo3ta integrity analyzer.
+
+## 2. Audit of what we had (before this round)
+
+| Area | Finding | Severity |
+|---|---|---|
+| Tests | 0 unit tests, although junit was declared | High |
+| CI | Build only. No test step, no lint. | High |
+| Restore | Hash was computed while reading the source, but the destination was never re-read | High (integrity claim was unproven) |
+| Play policy | `MANAGE_EXTERNAL_STORAGE` is in the only build, which is sideload-only | High for Play release |
+| Strings | UI text is hardcoded in Kotlin (strings.xml has 2 entries) | Medium (localization blocker) |
+| Accessibility | 54 `contentDescription = null` and 20 explicit labels. Not reviewed per icon. | Medium |
+| Lists | Only 2 `LazyColumn` uses. Results may need paging for 100k+ items. | Medium |
+| Scan | Runs in the foreground screen only. Leaving the screen cancels it. | Medium |
+
+## 3. Done in this round
+
+- Read-back verification: after rename, the destination is re-hashed and compared with the copy-time SHA-256. A mismatch deletes only our own copy. The result is stored as `verified`.
+- Manifest CSV gets a `verified` column.
+- Unit tests (JVM): `FileSignatureTest` (9 cases: JPEG ok/truncated, PNG mismatch, non-media extension, unknown bytes, tiny file, HEIC, MP4, ZIP) and `RestorerTest` (SHA-256 NIST vector, collision naming).
+- CI runs `:app:testDebugUnitTest` before `:app:assembleDebug`, and both logs go to build.log for annotations.
+
+## 4. Next (ordered by impact)
+
+1. **Store-safe Play flavor.** Build a `play` flavor without `MANAGE_EXTERNAL_STORAGE`. It uses MediaStore trash, SAF folder picks and `MediaStore` reads only. The sideload flavor keeps full scan. This avoids the policy block for the Play track.
+2. **Compose UI tests and screenshot tests** for the 13 sections, including font scale 200% and TalkBack labels.
+3. **Accessibility pass.** Review every icon `contentDescription`, check touch targets of 48dp, and check contrast of mint/lavender on dark.
+4. **Long scans as a foreground service** with a notification and a cancel action, so leaving the screen does not lose the scan.
+5. **Paging and virtualization** for results above 10k items.
+6. **Strings resources** for all UI text (English first, Roman Urdu second).
+7. **Release engineering.** Signed AAB, R8 and resource shrinking, baseline profile, Play pre-launch report, and a device matrix (Android 8 to 15, Samsung, Pixel, Xiaomi).
+8. **Forensic-style evidence file.** Signed run manifest (hash of the manifest itself), tool version, device model, UTC start and end. Separate chain-of-custody form. Not a claim of forensic imaging.
+
+## 5. Honest limits
+
+- No device test has been run. CI proves that the code compiles and the unit tests pass.
+- Play approval for `MANAGE_EXTERNAL_STORAGE` is not guaranteed. It needs a declaration and a review.
+- Data that the OS already erased cannot be recovered without root.

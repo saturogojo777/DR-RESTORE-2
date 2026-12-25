@@ -33,7 +33,8 @@ object RestoreHistory {
         val originalPath: String,
         val whenMillis: Long,
         val ok: Boolean,
-        val detail: String
+        val detail: String,
+        val verified: Boolean = false
     )
 
     private var file: File? = null
@@ -72,7 +73,8 @@ object RestoreHistory {
                     originalPath = o.getString("originalPath"),
                     whenMillis = o.getLong("whenMillis"),
                     ok = o.getBoolean("ok"),
-                    detail = o.getString("detail")
+                    detail = o.getString("detail"),
+                    verified = o.optBoolean("verified", false)
                 )
             }
         } catch (ignored: Exception) {
@@ -99,6 +101,7 @@ object RestoreHistory {
                     .put("whenMillis", r.whenMillis)
                     .put("ok", r.ok)
                     .put("detail", r.detail)
+                    .put("verified", r.verified)
             )
         }
         f.writeText(arr.toString())

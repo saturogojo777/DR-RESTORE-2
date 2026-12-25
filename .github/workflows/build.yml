@@ -24,10 +24,11 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
 
-      - name: Build debug APK
+      - name: Unit tests and debug APK
         run: |
           set -o pipefail
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          # Unit tests run before the APK build; both logs go to build.log for annotations.
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
       # Logs are not always downloadable from every network, so compiler and
       # Gradle failure lines are republished as check-run annotations, which
