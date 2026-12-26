@@ -153,3 +153,12 @@ What was checked, and how.
   folder picker in Results, and a privacy-policy page. These were removed rather than left as
   placeholder buttons.
 - Release signing (a keystore is needed for a trusted signature and fewer Play Protect warnings).
+
+## Release signing
+
+- Key: `signing/dr-restore-release.p12` (PKCS12, alias `dr-restore`, RSA 2048, valid to 2056).
+  Its password and alias are in `signing/keystore.properties`.
+- Certificate SHA-256: `AC:A5:47:38:D1:D4:DD:92:7D:BF:D0:11:A0:6A:EB:33:4A:F9:CD:C5:BE:85:EE:AA:B3:61:D5:4B:48:B3:41:01`
+- Both debug and release builds use this key, so new CI builds install as updates.
+- The key is committed to a **private** repo because the sandbox cannot create GitHub secrets. If the repo is ever made public or shared, rotate the key (new keystore, new fingerprint) and move the password into a secret.
+- A self-made key is not a trusted store certificate. Play Protect can still warn "unknown developer"; the warning is about the signer, not the code.

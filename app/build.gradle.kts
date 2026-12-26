@@ -4,6 +4,15 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// One project-wide signing key (signing/dr-restore-release.p12). Every build,
+// debug or release, is signed with it, so each new CI build installs as an
+// update over the previous one instead of as a different app.
+val keystoreProps = java.util.Properties().apply {
+    val f = rootProject.file("signing/keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val hasReleaseKey = keystoreProps.getProperty("storeFile") != null
+
 android {
     namespace = "com.drrestore.app"
     compileSdk = 35
@@ -31,9 +40,25 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("drRestore") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storeType = "pkcs12"
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
+        getByName("debug") {
+            if (hasReleaseKey) signingConfig = signingConfigs.getByName("drRestore")
+        }
         release {
             isMinifyEnabled = false
+            if (hasReleaseKey) signingConfig = signingConfigs.getByName("drRestore")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
