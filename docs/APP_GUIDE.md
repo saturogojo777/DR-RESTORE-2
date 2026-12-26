@@ -162,3 +162,9 @@ What was checked, and how.
 - Both debug and release builds use this key, so new CI builds install as updates.
 - The key is committed to a **private** repo because the sandbox cannot create GitHub secrets. If the repo is ever made public or shared, rotate the key (new keystore, new fingerprint) and move the password into a secret.
 - A self-made key is not a trusted store certificate. Play Protect can still warn "unknown developer"; the warning is about the signer, not the code.
+
+## Get the build and check its signer
+
+- Latest APK: branch `apk-artifacts` in this repo (file `DR-RESTORE-debug-v0.1.0+run<N>-<date>.apk`, plus `.sha256.txt`).
+- Verified on run 30: signer fingerprint matches the project key above; APK sha256 `a90ce276cb046ffcded59ce25c4f15366d34c93f90b79aac87172e3c826fbf80`.
+- To check yourself: `unzip -p app.apk META-INF/CERT.RSA | openssl pkcs7 -inform DER -print_certs | openssl x509 -noout -fingerprint -sha256`.
