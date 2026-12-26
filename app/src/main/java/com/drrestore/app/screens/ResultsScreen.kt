@@ -280,6 +280,8 @@ fun ResultsScreen(
                         "Thumbnails are only previews. Nothing matched in readable storage."
                     ResultTab.Cache -> "No cache items found" to
                         "No readable app cache matched. Cache data is not always available on Android."
+                    ResultTab.Gallery -> "No photos or videos found" to
+                        "Photos and videos in the gallery were checked. Allow photo and video access to see them."
                 }
                 item {
                     RecoveryMessageState(
