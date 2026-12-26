@@ -16,6 +16,21 @@ android {
         versionName = "0.1.0"
     }
 
+    // Two editions from one codebase:
+    //  sideload: full shared-storage scan with MANAGE_EXTERNAL_STORAGE (not for Play review).
+    //  play:     no All-files permission; MediaStore trash scan and MediaStore Downloads restore.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("sideload") {
+            dimension = "distribution"
+            buildConfigField("boolean", "PLAY_STORE", "false")
+        }
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("boolean", "PLAY_STORE", "true")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -34,6 +49,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

@@ -95,8 +95,14 @@ fun ScanningScreen(
     )
 
     LaunchedEffect(Unit) {
-        if (AccessStatus.read(context).level != AccessLevel.FULL) {
-            onDemoNote("Scanning needs All files access. Allow it in Storage access first.")
+        val level = AccessStatus.read(context).level
+        // Sideload: full scan needs All files access. Play: the MediaStore trash scan needs photo/video access.
+        val scanAllowed = if (AccessStatus.allFilesSupported) level == AccessLevel.FULL else level != AccessLevel.NONE
+        if (!scanAllowed) {
+            onDemoNote(
+                if (AccessStatus.allFilesSupported) "Scanning needs All files access. Allow it in Storage access first."
+                else "Scanning needs photo and video access. Allow it in Storage access first."
+            )
             onBack()
             return@LaunchedEffect
         }

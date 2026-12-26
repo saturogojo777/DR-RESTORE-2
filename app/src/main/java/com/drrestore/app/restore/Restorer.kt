@@ -58,12 +58,15 @@ object Restorer {
         if (!ScanStore.hasRealScan) {
             return listOf(RestoreOutcome("—", false, "Demo items can't be restored. Run a real scan first."))
         }
-        if (!AccessStatus.hasAllFiles(context)) {
+        if (AccessStatus.allFilesSupported && !AccessStatus.hasAllFiles(context)) {
             return listOf(RestoreOutcome("—", false, "Restore needs All files access."))
         }
         val items = ids.mapNotNull { ScanStore.byId(it) }
         if (items.isEmpty()) {
             return listOf(RestoreOutcome("—", false, "Nothing selected."))
+        }
+        if (!AccessStatus.allFilesSupported) {
+            return withContext(Dispatchers.IO) { runPlay(context, items) }
         }
         return withContext(Dispatchers.IO) {
             val dir = destinationDir
@@ -86,7 +89,7 @@ object Restorer {
                 }
             } finally {
                 // Runs on cancel too, so files already copied are still in the history.
-                saveRun(dir, runStarted, done)
+                saveRun(context, dir, runStarted, done)
             }
             done.map { it.second }
         }
@@ -190,7 +193,27 @@ object Restorer {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun saveRun(dir: File, runStarted: Long, done: List<Pair<ScannedFile, RestoreOutcome>>) {
+    /** Play edition: copies through MediaStore Downloads. No File path is written. */
+    private suspend fun runPlay(context: Context, items: List<ScannedFile>): List<RestoreOutcome> {
+        val runStarted = System.currentTimeMillis()
+        val done = ArrayList<Pair<ScannedFile, RestoreOutcome>>()
+        try {
+            for (item in items) {
+                currentCoroutineContext().ensureActive()
+                done += item to PlayRestore.restore(context, item)
+            }
+        } finally {
+            saveRun(context, null, runStarted, done)
+        }
+        return done.map { it.second }
+    }
+
+    private fun saveRun(
+        context: Context,
+        dir: File?,
+        runStarted: Long,
+        done: List<Pair<ScannedFile, RestoreOutcome>>
+    ) {
         if (done.isEmpty()) return
         val now = System.currentTimeMillis()
         val records = done.map { (item, outcome) ->
@@ -212,20 +235,21 @@ object Restorer {
         }
         RestoreHistory.append(records)
         // Best effort: a failed manifest must not hide the restore result.
-        runCatching { writeManifest(dir, runStarted, records) }
+        runCatching {
+            val (name, text) = buildManifest(runStarted, records)
+            if (dir != null) {
+                writeManifestFile(dir, name, text)
+            } else {
+                PlayRestore.writeText(context, name, "text/csv", text)
+            }
+        }
     }
 
-    /** CSV audit trail. Written once per run under a unique name, never overwritten. */
-    private fun writeManifest(dir: File, runStarted: Long, records: List<RestoreHistory.Record>) {
+    /** File name and CSV text for one run. Same columns in both editions. */
+    private fun buildManifest(runStarted: Long, records: List<RestoreHistory.Record>): Pair<String, String> {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ENGLISH)
             .apply { timeZone = TimeZone.getTimeZone("UTC") }
             .format(Date(runStarted))
-        var out = File(dir, "manifest-$stamp.csv")
-        var n = 2
-        while (out.exists()) {
-            out = File(dir, "manifest-$stamp-$n.csv")
-            n++
-        }
         val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ENGLISH)
             .apply { timeZone = TimeZone.getTimeZone("UTC") }
         val sb = StringBuilder()
@@ -246,7 +270,18 @@ object Restorer {
             )
             sb.append(row.joinToString(",") { csv(it) }).append('\n')
         }
-        out.writeText(sb.toString())
+        return ("manifest-$stamp.csv" to sb.toString())
+    }
+
+    /** Sideload edition: writes next to the restored files. Never overwrites an earlier manifest. */
+    private fun writeManifestFile(dir: File, name: String, text: String) {
+        var out = File(dir, name)
+        var n = 2
+        while (out.exists()) {
+            out = File(dir, name.removeSuffix(".csv") + "-$n.csv")
+            n++
+        }
+        out.writeText(text)
     }
 
     private fun csv(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""

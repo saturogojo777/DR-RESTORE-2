@@ -3,6 +3,7 @@ package com.drrestore.app.scan
 import android.content.Context
 import android.os.Environment
 import com.drrestore.app.data.Confidence
+import com.drrestore.app.permissions.AccessStatus
 import com.drrestore.app.data.DemoData
 import com.drrestore.app.data.RecoveredFile
 import com.drrestore.app.data.ResultTab
@@ -108,7 +109,10 @@ object ScanEngine {
             found.add(item)
         }
         val queue = ArrayDeque<DirCtx>()
-        queue.add(DirCtx(base, trash = false, cache = false, thumb = false, hidden = false))
+        // Play edition: no folder walk (All-files access is not requested). Only MediaStore trash above.
+        if (AccessStatus.allFilesSupported) {
+            queue.add(DirCtx(base, trash = false, cache = false, thumb = false, hidden = false))
+        }
 
         var dirsDone = 0
         var visited = 0L

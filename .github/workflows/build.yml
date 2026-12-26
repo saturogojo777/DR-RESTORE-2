@@ -28,7 +28,7 @@ jobs:
         run: |
           set -o pipefail
           # Unit tests run before the APK build; both logs go to build.log for annotations.
-          ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          ./gradlew :app:testDebugUnitTest :app:assembleSideloadDebug :app:assemblePlayDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
       # Logs are not always downloadable from every network, so compiler and
       # Gradle failure lines are republished as check-run annotations, which
@@ -51,7 +51,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DR-RESTORE-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/sideload/debug/*.apk
           if-no-files-found: error
 
       # Publish the APK as a new commit on the apk-artifacts branch so it can
@@ -59,7 +59,7 @@ jobs:
       - name: Publish APK to apk-artifacts branch
         run: |
           set -euo pipefail
-          APK=$(realpath "$(ls app/build/outputs/apk/debug/*.apk | head -n1)")
+          APK=$(realpath "$(ls app/build/outputs/apk/sideload/debug/*.apk | head -n1)")
           BASENAME="DR-RESTORE-debug-v0.1.0+run${GITHUB_RUN_NUMBER}-$(date -u +%Y%m%d).apk"
           STAGE=$(mktemp -d)
           cd "$STAGE"

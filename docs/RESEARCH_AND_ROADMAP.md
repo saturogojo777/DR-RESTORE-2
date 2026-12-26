@@ -69,3 +69,14 @@ Play Console recommends SAF or MediaStore first. Sources:
 - No device test has been run. CI proves that the code compiles and the unit tests pass.
 - Play approval for `MANAGE_EXTERNAL_STORAGE` is not guaranteed. It needs a declaration and a review.
 - Data that the OS already erased cannot be recovered without root.
+
+## 6. Round 3: Play edition (roadmap item 1)
+
+- Two flavors from one codebase (`distribution` dimension):
+  - `sideload`: unchanged full edition with `MANAGE_EXTERNAL_STORAGE`. CI publishes this APK.
+  - `play`: `app/src/play/AndroidManifest.xml` removes `MANAGE_EXTERNAL_STORAGE` (`tools:node="remove"`). `BuildConfig.PLAY_STORE = true`.
+- Play edition scanning: the folder walk is skipped. Only the MediaStore system-trash query runs. Access needs photo/video permission. Whether Android returns other apps' trashed rows without All-files access is NOT verified and must be tested on a device. The list may be empty.
+- Play edition restore: `PlayRestore` copies through MediaStore Downloads (`Download/DR-RESTORE/`). It uses a pending row, SHA-256 copy, read-back compare, then clears IS_PENDING. On failure the row is deleted. The manifest CSV goes the same way.
+- Play edition restore has no free-space preflight yet. MediaStore returns an error if space runs out.
+- Storage access screen shows "Not used in this edition" for All-files access in the Play build.
+- Not verified: the Play APK itself. CI compiles `assemblePlayDebug`, but only the sideload APK is published.

@@ -216,7 +216,11 @@ fun StorageAccessScreen(
                     StatusLine(
                         label = "All files access",
                         ok = access.allFiles,
-                        value = if (access.allFiles) "Granted" else "Not granted"
+                        value = when {
+                            access.allFiles -> "Granted"
+                            !AccessStatus.allFilesSupported -> "Not used in this edition"
+                            else -> "Not granted"
+                        }
                     )
                     StatusLine(
                         label = "Photos & videos",
@@ -285,7 +289,7 @@ fun StorageAccessScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            if (!access.allFiles) {
+            if (!access.allFiles && AccessStatus.allFilesSupported) {
                 Button(
                     onClick = {
                         val opened = AccessStatus.open(context, AccessStatus.allFilesIntent(context))

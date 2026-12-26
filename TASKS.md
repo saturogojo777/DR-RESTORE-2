@@ -111,3 +111,11 @@ Legend: [x] done · [~] in progress · [ ] pending
 - [ ] Gap: Home recent restore still demo; file analysis (section 11) still demo
 - [ ] Gap: orphan-thumbnail detection, duplicate finder, SAF-picked folder scan
 - [ ] Gap: none of the above verified on a device (Phase 5)
+
+## Round 3 — Play edition
+- [x] Flavors: sideload (full) and play (no MANAGE_EXTERNAL_STORAGE via manifest overlay)
+- [x] Play scan: MediaStore trash only, no folder walk
+- [x] Play restore: MediaStore Downloads, read-back verify, delete row on failure
+- [x] CI compiles both flavors; publishes sideload APK
+- [ ] Gap: Play-edition behaviour on device (trash visibility, MediaStore restore, free space)
+- [ ] Gap: Play APK not published or verified; Onboarding still lists All files access

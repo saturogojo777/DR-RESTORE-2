@@ -1,5 +1,6 @@
 package com.drrestore.app.permissions
 
+import com.drrestore.app.BuildConfig
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
@@ -35,6 +36,9 @@ data class AccessSnapshot(
 }
 
 object AccessStatus {
+
+    /** False in the Play edition: All-files access is not requested there (see build.gradle.kts). */
+    val allFilesSupported: Boolean get() = !BuildConfig.PLAY_STORE
 
     fun read(context: Context): AccessSnapshot = AccessSnapshot(
         allFiles = hasAllFiles(context),
