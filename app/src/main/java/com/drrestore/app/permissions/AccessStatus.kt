@@ -73,8 +73,7 @@ object AccessStatus {
 
     /**
      * True only when this app's own NotificationListenerService is enabled in
-     * system Settings. The listener itself ships in Phase 4; until then this is
-     * always false, which the UI reports honestly.
+     * system Settings. Until the listener is enabled this is false, and the UI says so.
      */
     fun hasNotificationListener(context: Context): Boolean {
         // Settings.Secure.ENABLED_NOTIFICATION_LISTENERS is a hidden API constant,

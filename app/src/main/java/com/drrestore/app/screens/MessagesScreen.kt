@@ -21,7 +21,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,13 +34,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.drrestore.app.data.DemoData
 import com.drrestore.app.data.ObservedStore
 import com.drrestore.app.permissions.AccessStatus
 import androidx.compose.ui.platform.LocalContext
-import com.drrestore.app.data.DemoState
+import com.drrestore.app.data.MessageThread
 import com.drrestore.app.data.ObservedMessage
-import com.drrestore.app.ui.components.DemoDataChip
+import android.content.Context
+import android.content.Intent
 import com.drrestore.app.ui.components.RecoverBadges
 import com.drrestore.app.ui.components.RecoveryMessageState
 import com.drrestore.app.ui.theme.OnSurfaceMuted
@@ -61,12 +60,11 @@ fun MessagesScreen(
     onBack: () -> Unit,
     onOpenThread: (String) -> Unit,
     onOpenSetup: () -> Unit,
-    onDemoNote: (String) -> Unit
+    onNotice: (String) -> Unit
 ) {
     val context = LocalContext.current
     val listenerOn = AccessStatus.hasNotificationListener(context)
-    val threads = if (DemoState.emptyLists) emptyList() else ObservedStore.threadsFor(listenerOn)
-    val realData = ObservedStore.isReal(listenerOn)
+    val threads = ObservedStore.threadsFor(listenerOn)
     val totalMessages = threads.sumOf { it.messages.size }
 
     Column(
@@ -91,12 +89,6 @@ fun MessagesScreen(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f)
             )
-            IconButton(
-                onClick = { onDemoNote("Demo: filter by confidence/label arrives in Phase 4") },
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(Icons.Outlined.Sort, contentDescription = "Filter")
-            }
         }
 
         LazyColumn(
@@ -146,33 +138,7 @@ fun MessagesScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = OnSurfaceMuted
                             )
-                            if (!realData) DemoDataChip()
                         }
-                    }
-                }
-            }
-
-            // Search field (visual in Phase 1)
-            item {
-                Surface(color = SurfaceContainerDark, shape = RoundedCornerShape(28.dp)) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            Icons.Outlined.Search,
-                            contentDescription = null,
-                            tint = OnSurfaceMuted,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            "Search recovered messages",
-                            color = OnSurfaceMuted,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
                     }
                 }
             }
@@ -291,10 +257,13 @@ fun DeletedChip() {
 fun ThreadScreen(
     threadId: String,
     onBack: () -> Unit,
-    onDemoNote: (String) -> Unit
+    onNotice: (String) -> Unit
 ) {
-    val thread = remember(threadId) {
-        ObservedStore.threadById(threadId) ?: DemoData.threadById(threadId) ?: DemoData.threads.first()
+    val context = LocalContext.current
+    val thread = remember(threadId) { ObservedStore.threadById(threadId) }
+    if (thread == null) {
+        MissingThread(onBack)
+        return
     }
 
     Column(
@@ -426,7 +395,7 @@ fun ThreadScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             androidx.compose.material3.Button(
-                onClick = { onDemoNote("Demo: text export arrives in Phase 4") },
+                onClick = { shareThread(context, thread) },
                 modifier = Modifier
                     .weight(1f)
                     .height(52.dp),
@@ -436,17 +405,38 @@ fun ThreadScreen(
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
-                Text("Export text", fontWeight = FontWeight.SemiBold)
-            }
-            androidx.compose.material3.OutlinedButton(
-                onClick = { onDemoNote("Demo: share sheet arrives in Phase 4") },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(52.dp),
-                shape = RoundedCornerShape(26.dp)
-            ) {
-                Text("Share", color = PrimaryMint, fontWeight = FontWeight.SemiBold)
+                Text("Share as text", fontWeight = FontWeight.SemiBold)
             }
         }
     }
+}
+
+@Composable
+private fun MissingThread(onBack: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("This conversation is no longer available.", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Messages are only kept while the notification listener is on.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = OnSurfaceMuted
+        )
+        androidx.compose.material3.OutlinedButton(onClick = onBack, modifier = Modifier.height(48.dp)) {
+            Text("Back", color = PrimaryMint)
+        }
+    }
+}
+
+/** Shares the conversation as plain text through the system share sheet. */
+private fun shareThread(context: Context, thread: MessageThread) {
+    val text = thread.messages.joinToString("\n") { "${it.timeLabel} · ${it.sender}: ${it.body}" }
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(send, "Share messages"))
 }

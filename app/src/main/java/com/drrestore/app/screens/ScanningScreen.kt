@@ -68,18 +68,15 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import com.drrestore.app.ui.components.RecoveryMessageState
 import kotlinx.coroutines.withContext
 
-private const val TOTAL_FILES = 1245
-
 /**
  * 05 Scanning progress — live count, determinate progress, current path,
- * safe cancel. Demo scan completes into grouped results (Phase 3 replaces
- * the simulated ticker with a real readable-storage scanner).
+ * safe cancel. Progress comes from the real scanner; nothing is simulated.
  */
 @Composable
 fun ScanningScreen(
     onBack: () -> Unit,
     onComplete: () -> Unit,
-    onDemoNote: (String) -> Unit
+    onNotice: (String) -> Unit
 ) {
     var showCancel by remember { mutableStateOf(false) }
     // S06 — storage unavailable or the scan failed. Shown instead of a false success.
@@ -106,7 +103,7 @@ fun ScanningScreen(
         // Sideload: full scan needs All files access. Play: the MediaStore trash scan needs photo/video access.
         val scanAllowed = if (AccessStatus.allFilesSupported) level == AccessLevel.FULL else level != AccessLevel.NONE
         if (!scanAllowed) {
-            onDemoNote(
+            onNotice(
                 if (AccessStatus.allFilesSupported) "Scanning needs All files access. Allow it in Storage access first."
                 else "Scanning needs photo and video access. Allow it in Storage access first."
             )
@@ -333,7 +330,7 @@ fun ScanningScreen(
                 TextButton(
                     onClick = {
                         showCancel = false
-                        onDemoNote("Scan cancelled · verified partial results kept")
+                        onNotice("Scan cancelled · verified partial results kept")
                         onBack()
                     }
                 ) {

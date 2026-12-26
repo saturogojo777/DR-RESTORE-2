@@ -93,14 +93,11 @@ object ObservedStore {
         revision++
     }
 
-    /** Real data when anything was observed, or when the listener is on (empty real state). */
-    fun isReal(listenerOn: Boolean): Boolean = items.isNotEmpty() || listenerOn
-
-    /** Threads for the Messages screen: real when available, labeled demo otherwise. */
+    /** Threads for the Messages screen. Empty until the notification listener sees WhatsApp. */
     fun threadsFor(listenerOn: Boolean): List<MessageThread> {
         @Suppress("UNUSED_VARIABLE")
         val read = revision // subscribe to changes
-        return if (isReal(listenerOn)) threads() else DemoData.threads
+        return threads()
     }
 
     fun threadById(id: String): MessageThread? = threads().find { it.id == id }

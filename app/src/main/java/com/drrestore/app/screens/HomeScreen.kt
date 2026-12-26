@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Image
@@ -39,13 +40,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.drrestore.app.data.DemoData
-import com.drrestore.app.data.DemoState
 import com.drrestore.app.data.ObservedStore
+import com.drrestore.app.restore.RestoreHistory
+import com.drrestore.app.restore.toEntry
+import com.drrestore.app.sms.SmsStore
 import com.drrestore.app.scan.ScanStore
 import com.drrestore.app.permissions.AccessLevel
 import com.drrestore.app.permissions.rememberAccessSnapshot
-import com.drrestore.app.ui.components.DemoDataChip
 import com.drrestore.app.ui.components.RecoverBadges
 import com.drrestore.app.ui.components.ThumbnailBox
 import com.drrestore.app.ui.theme.OnSurfaceMuted
@@ -58,8 +59,8 @@ import com.drrestore.app.ui.theme.SurfaceHighestDark
 import com.drrestore.app.ui.theme.WarningAmber
 
 /**
- * 04 Home / Dashboard — four recovery tools, real-looking demo statuses,
- * recently recovered item with both badges, bottom navigation.
+ * 04 Home / Dashboard — four recovery tools with real status, the latest
+ * restored file with both badges, bottom navigation.
  */
 @Composable
 fun HomeScreen(
@@ -71,9 +72,9 @@ fun HomeScreen(
     onOpenWhatsSetup: () -> Unit,
     onOpenStorage: () -> Unit,
     onPreview: (String) -> Unit,
-    onDemoNote: (String) -> Unit
+    onNotice: (String) -> Unit
 ) {
-    // Real system status, re-read on every resume (not demo state).
+    // Real system status, re-read on every resume.
     val access = rememberAccessSnapshot().value
     val level = access.level
     val granted = level == AccessLevel.FULL
@@ -130,7 +131,6 @@ fun HomeScreen(
                     style = MaterialTheme.typography.bodyLarge,
                     color = OnSurfaceMuted
                 )
-                if (!ScanStore.hasRealScan) DemoDataChip()
             }
 
             Spacer(Modifier.height(16.dp))
@@ -193,7 +193,6 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(10.dp))
 
-            val demoEmpty = DemoState.emptyLists
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -214,8 +213,8 @@ fun HomeScreen(
                     icon = Icons.Outlined.Sms,
                     iconTint = PrimaryMint,
                     title = "SMS Recovery",
-                    status = if (demoEmpty) "No backup imported"
-                    else "Backup imported · sms_backup.xml",
+                    status = if (SmsStore.hasImport) "Backup imported · ${SmsStore.fileName.orEmpty()}"
+                    else "No backup imported",
                     accent = "Choose a backup file",
                     onClick = { onOpenAnalysis("sms") }
                 )
@@ -231,7 +230,7 @@ fun HomeScreen(
                     iconTint = SecondaryLavender,
                     title = "WhatsApp Recovery",
                     status = if (access.notificationListener) "Access enabled" else "Access not enabled",
-                    accent = if (demoEmpty) "No observed messages yet"
+                    accent = if (ObservedStore.totalCount() == 0) "No observed messages yet"
                     else "${ObservedStore.totalCount()} messages observed",
                     lavender = true,
                     onClick = onOpenMessages
@@ -241,10 +240,8 @@ fun HomeScreen(
                     icon = Icons.Outlined.FolderOpen,
                     iconTint = PrimaryMint,
                     title = "File Analysis",
-                    status = if (demoEmpty) "Not checked yet"
-                    else "Last checked · Yesterday",
-                    accent = if (demoEmpty) "Choose a file to analyze"
-                    else "3 files inspected",
+                    status = "Check one file",
+                    accent = "Type and completeness",
                     onClick = { onOpenAnalysis("files") }
                 )
             }
@@ -273,7 +270,8 @@ fun HomeScreen(
             }
             Spacer(Modifier.height(10.dp))
 
-            if (demoEmpty) {
+            val lastRestore = RestoreHistory.load().firstOrNull()?.toEntry()
+            if (lastRestore == null) {
                 Surface(color = SurfaceContainerDark, shape = RoundedCornerShape(16.dp)) {
                     Text(
                         "Nothing restored yet — run a scan to see recovered files here.",
@@ -283,35 +281,40 @@ fun HomeScreen(
                     )
                 }
             } else {
-                val recent = DemoData.restored.first()
-                val recentFile = DemoData.allFiles.first()
                 Surface(
                     color = SurfaceContainerDark,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onPreview(recentFile.id) }
+                        .clickable { onOpenResults() }
                 ) {
                     Row(
                         Modifier.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        ThumbnailBox(recentFile, size = 64)
+                        Icon(
+                            Icons.Outlined.FileDownload,
+                            contentDescription = null,
+                            tint = PrimaryMint,
+                            modifier = Modifier.size(28.dp)
+                        )
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(recent.name, style = MaterialTheme.typography.titleMedium)
+                            Text(lastRestore.name, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "${recent.sizeLabel} · ${recent.whenLabel}",
+                                "${lastRestore.sizeLabel} · ${lastRestore.whenLabel}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = OnSurfaceMuted
                             )
-                            RecoverBadges(recent.confidence, recent.source)
+                            RecoverBadges(lastRestore.confidence, lastRestore.source)
                         }
                     }
                 }
             }
 
             Spacer(Modifier.height(24.dp))
+
+            // Honest-scope            Spacer(Modifier.height(24.dp))
 
             // Honest-scope footer note
             Surface(color = SecondaryContainerDark, shape = RoundedCornerShape(16.dp)) {

@@ -66,8 +66,8 @@ fun DrRestoreApp() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    fun showDemo(message: String) {
-        // Demo build: actions that require Phase 2/3 backends surface a snackbar.
+    fun showNotice(message: String) {
+        // Short, honest messages (errors, results of an action) appear as a snackbar.
         snackbarHostState.currentSnackbarData?.dismiss()
         snackbarScope.launch {
             snackbarHostState.showSnackbar(message)
@@ -120,7 +120,7 @@ fun DrRestoreApp() {
                             popUpTo("splash") { inclusive = true }
                         }
                     },
-                    onError = { showDemo(it) }
+                    onError = { showNotice(it) }
                 )
             }
             composable("onboarding") {
@@ -135,7 +135,7 @@ fun DrRestoreApp() {
                             popUpTo("onboarding") { inclusive = true }
                         }
                     },
-                    onSettingsFailed = { showDemo(it) }
+                    onSettingsFailed = { showNotice(it) }
                 )
             }
             composable("storage") {
@@ -146,7 +146,7 @@ fun DrRestoreApp() {
                             popUpTo("onboarding") { inclusive = true }
                         }
                     },
-                    onDemoNote = { showDemo(it) }
+                    onNotice = { showNotice(it) }
                 )
             }
             composable("home") {
@@ -161,7 +161,7 @@ fun DrRestoreApp() {
                     onOpenWhatsSetup = { navController.navigate("whatsappSetup") },
                     onOpenStorage = { navController.navigate("storage") },
                     onPreview = { id -> navController.navigate("preview/$id") },
-                    onDemoNote = { showDemo(it) }
+                    onNotice = { showNotice(it) }
                 )
             }
             composable("scanning") {
@@ -172,14 +172,15 @@ fun DrRestoreApp() {
                             popUpTo("home")
                         }
                     },
-                    onDemoNote = { showDemo(it) }
+                    onNotice = { showNotice(it) }
                 )
             }
             composable("results") {
                 ResultsScreen(
                     onBack = { navController.popBackStack() },
+                    onScan = { navController.navigate("scanning") },
                     onPreview = { id -> navController.navigate("preview/$id") },
-                    onDemoNote = { showDemo(it) }
+                    onNotice = { showNotice(it) }
                 )
             }
             composable(
@@ -190,14 +191,14 @@ fun DrRestoreApp() {
                 PreviewScreen(
                     itemId = id,
                     onBack = { navController.popBackStack() },
-                    onDemoNote = { showDemo(it) }
+                    onNotice = { showNotice(it) }
                 )
             }
             composable("whatsappSetup") {
                 WhatsAppSetupScreen(
                     onBack = { navController.popBackStack() },
                     onOpenMessages = { navController.navigate("messages") },
-                    onDemoNote = { showDemo(it) }
+                    onNotice = { showNotice(it) }
                 )
             }
             composable("messages") {
@@ -205,7 +206,7 @@ fun DrRestoreApp() {
                     onBack = { navController.popBackStack() },
                     onOpenThread = { id -> navController.navigate("thread/$id") },
                     onOpenSetup = { navController.navigate("whatsappSetup") },
-                    onDemoNote = { showDemo(it) }
+                    onNotice = { showNotice(it) }
                 )
             }
             composable(
@@ -216,7 +217,7 @@ fun DrRestoreApp() {
                 ThreadScreen(
                     threadId = id,
                     onBack = { navController.popBackStack() },
-                    onDemoNote = { showDemo(it) }
+                    onNotice = { showNotice(it) }
                 )
             }
             composable(
@@ -232,7 +233,7 @@ fun DrRestoreApp() {
                 AnalysisScreen(
                     initialTab = tab,
                     onBack = { navController.popBackStack() },
-                    onDemoNote = { showDemo(it) }
+                    onNotice = { showNotice(it) }
                 )
             }
             composable("settings") {
@@ -240,7 +241,7 @@ fun DrRestoreApp() {
                     onOpenStorage = { navController.navigate("storage") },
                     onOpenWhatsSetup = { navController.navigate("whatsappSetup") },
                     onGoRecovery = { navController.navigate("results") },
-                    onDemoNote = { showDemo(it) }
+                    onNotice = { showNotice(it) }
                 )
             }
         }

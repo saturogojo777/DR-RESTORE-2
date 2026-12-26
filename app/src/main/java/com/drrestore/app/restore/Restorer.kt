@@ -50,8 +50,8 @@ object Restorer {
         get() = File(Environment.getExternalStorageDirectory(), "Download/DR-RESTORE")
 
     /**
-     * Restores the given ids from the latest REAL scan. Demo ids are rejected
-     * with an explicit reason, so demo data is never written to disk.
+     * Restores the given ids from the latest scan. Ids that are not in the scan
+     * are skipped, so nothing unknown is ever written to disk.
      */
     suspend fun restoreIds(
         context: Context,
@@ -60,7 +60,7 @@ object Restorer {
     ): List<RestoreOutcome> {
         RestoreHistory.init(context)
         if (!ScanStore.hasRealScan) {
-            return listOf(RestoreOutcome("—", false, "Demo items can't be restored. Run a real scan first."))
+            return listOf(RestoreOutcome("—", false, "Nothing to restore yet. Run a scan first."))
         }
         if (AccessStatus.allFilesSupported && !AccessStatus.hasAllFiles(context)) {
             return listOf(RestoreOutcome("—", false, "Restore needs All files access."))

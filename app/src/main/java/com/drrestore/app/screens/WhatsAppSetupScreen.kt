@@ -57,7 +57,7 @@ import com.drrestore.app.ui.theme.WarningContainer
 fun WhatsAppSetupScreen(
     onBack: () -> Unit,
     onOpenMessages: () -> Unit,
-    onDemoNote: (String) -> Unit
+    onNotice: (String) -> Unit
 ) {
     val context = LocalContext.current
     val listenerOn = rememberAccessSnapshot().value.notificationListener
@@ -182,7 +182,7 @@ fun WhatsAppSetupScreen(
                         context,
                         AccessStatus.notificationListenerIntent()
                     )
-                    if (!opened) onDemoNote("Couldn't open notification access on this device.")
+                    if (!opened) onNotice("Couldn't open notification access on this device.")
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -211,7 +211,7 @@ fun WhatsAppSetupScreen(
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Text("See observed messages (demo)", color = PrimaryMint)
+                Text("See observed messages", color = PrimaryMint)
             }
 
             Row(

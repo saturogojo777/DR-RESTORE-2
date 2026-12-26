@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,13 +53,12 @@ import com.drrestore.app.restore.RestoreOutcome
 import com.drrestore.app.ui.components.RestoreProgressDialog
 import com.drrestore.app.ui.components.RestoreResultDialog
 import com.drrestore.app.scan.ScanStore
+import com.drrestore.app.data.ResultGrouping
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
-import com.drrestore.app.data.DemoState
 import com.drrestore.app.data.RecoveredFile
 import com.drrestore.app.data.ResultTab
-import com.drrestore.app.ui.components.DemoDataChip
 import com.drrestore.app.ui.components.RecoverBadges
 import com.drrestore.app.ui.components.RecoveryItemCard
 import com.drrestore.app.ui.components.RecoveryLoadingState
@@ -86,7 +84,8 @@ private const val PAGE_SIZE = 8
 fun ResultsScreen(
     onBack: () -> Unit,
     onPreview: (String) -> Unit,
-    onDemoNote: (String) -> Unit
+    onNotice: (String) -> Unit,
+    onScan: () -> Unit
 ) {
     var tab by remember { mutableStateOf(ResultTab.Trash) }
     var loading by remember { mutableStateOf(false) }
@@ -99,8 +98,6 @@ fun ResultsScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    val emptyLists = DemoState.emptyLists
-    val showError = DemoState.resultsError
 
     // Simulated load when switching tabs: skeleton, never a fake empty state.
     LaunchedEffect(tab) {
@@ -110,7 +107,7 @@ fun ResultsScreen(
         loading = false
     }
 
-    val allForTab: List<RecoveredFile> = if (emptyLists) emptyList() else ScanStore.visibleFiles(tab)
+    val allForTab: List<RecoveredFile> = ScanStore.visibleFiles(tab)
     val visibleItems = allForTab.take(shownCount)
     val selectedItems = allForTab.filter { it.id in selectedIds }
     val selectedBytes = selectedItems.sumOf { it.sizeLabel.toBytesApprox() }
@@ -149,12 +146,6 @@ fun ResultsScreen(
                 modifier = Modifier.weight(1f)
             )
             if (!selectionMode) {
-                IconButton(
-                    onClick = { onDemoNote("Demo: sort options arrive with Phase 3 data") },
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(Icons.Outlined.Sort, contentDescription = "Sort")
-                }
                 IconButton(
                     onClick = {
                         selectionMode = true
@@ -196,8 +187,7 @@ fun ResultsScreen(
             // Title block
             item {
                 Text(
-                    if (emptyLists) "0 recoverable items"
-                    else "${ScanStore.totalCount()} recoverable items",
+                    "${ScanStore.totalCount()} recoverable items",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -207,11 +197,10 @@ fun ResultsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        "Last scan · ${ScanStore.lastScanLabel() ?: "Demo data · Today, 10:24"}",
+                        ScanStore.lastScanLabel()?.let { "Last scan · $it" } ?: "No scan yet",
                         style = MaterialTheme.typography.bodyMedium,
                         color = OnSurfaceMuted
                     )
-                    if (!ScanStore.hasRealScan) DemoDataChip()
                 }
                 if (selectionMode) {
                     Spacer(Modifier.height(8.dp))
@@ -260,8 +249,7 @@ fun ResultsScreen(
                                     else FontWeight.Normal
                                 )
                                 Text(
-                                    if (emptyLists) "0 items"
-                                    else "${ScanStore.visibleFiles(t).size} items",
+                                    "${ScanStore.visibleFiles(t).size} items",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = OnSurfaceMuted
                                 )
@@ -281,25 +269,7 @@ fun ResultsScreen(
 
             if (loading) {
                 item { RecoveryLoadingState() }
-            } else if (showError) {
-                // S02 — read failure, distinct from empty.
-                item {
-                    RecoveryMessageState(
-                        icon = Icons.Outlined.Info,
-                        title = "Couldn't load this source",
-                        body = "The selected folder could not be read. Android may " +
-                            "block access to this location.",
-                        primaryLabel = "Try again",
-                        onPrimary = { DemoState.resultsError = false },
-                        secondaryLabel = "Choose another source",
-                        onSecondary = {
-                            DemoState.resultsError = false
-                            onDemoNote("Demo: source picker arrives in Phase 3")
-                        },
-                        isError = true
-                    )
-                }
-            } else if (allForTab.isEmpty()) {
+            } else if (allForTab.isEmpty()) {            } else if (allForTab.isEmpty()) {
                 // 13A–13D — successful query with zero items. Distinct copy per tab.
                 val (emptyTitle, emptyBody) = when (tab) {
                     ResultTab.Trash -> "No deleted files found" to
@@ -317,16 +287,14 @@ fun ResultsScreen(
                         title = emptyTitle,
                         body = emptyBody,
                         primaryLabel = "Scan again",
-                        onPrimary = { onDemoNote("Demo: scanning starts from Home → Photo Recovery") },
-                        secondaryLabel = "Choose folder",
-                        onSecondary = { onDemoNote("Demo: folder picker arrives in Phase 3") }
+                        onPrimary = onScan
                     )
                 }
             } else {
                 // Date group headings + items
                 val groups = visibleItems.groupBy { it.groupLabel }
                 groups.forEach { (group, groupItems) ->
-                  groupItems.groupBy { categoryOf(it) }.forEach { (category, items) ->
+                  groupItems.groupBy { ResultGrouping.category(it) }.forEach { (category, items) ->
                     item(key = "header_$group") {
                         Text(
                             "$group · ${items.size} ITEM${if (items.size > 1) "S" else ""}",
@@ -590,12 +558,4 @@ private fun String.toBytesApprox(): Long {
         "KB" -> (value * 1_000).toLong()
         else -> value.toLong()
     }
-}
-
-/** Category inside a date group: videos, photos, or other files. */
-private fun categoryOf(item: RecoveredFile): String = when {
-    item.isVideo -> "VIDEOS"
-    item.name.substringAfterLast('.', "").lowercase() in
-        setOf("jpg", "jpeg", "png", "webp", "gif", "heic", "bmp") -> "PHOTOS"
-    else -> "OTHER FILES"
 }

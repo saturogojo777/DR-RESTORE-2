@@ -69,7 +69,6 @@ import java.io.File
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.drrestore.app.data.DemoData
 import com.drrestore.app.restore.Restorer
 import com.drrestore.app.restore.RestoreOutcome
 import com.drrestore.app.ui.components.RestoreProgressDialog
@@ -94,17 +93,20 @@ import kotlin.math.roundToInt
 fun PreviewScreen(
     itemId: String,
     onBack: () -> Unit,
-    onDemoNote: (String) -> Unit
+    onNotice: (String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val item = remember(itemId) {
-        ScanStore.recoveredById(itemId) ?: DemoData.fileById(itemId) ?: DemoData.allFiles.first()
+    val item = remember(itemId) { ScanStore.recoveredById(itemId) }
+    if (item == null) {
+        MissingFile(onBack)
+        return
     }
 
     val scanned = remember(itemId) { ScanStore.byId(itemId) }
     val file = scanned?.file
 
+    var showInfo by remember { mutableStateOf(false) }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var restoreProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -138,10 +140,30 @@ fun PreviewScreen(
                 )
             }
             IconButton(
-                onClick = { onDemoNote("Demo: file details panel arrives in Phase 3") },
+                onClick = { showInfo = !showInfo },
                 modifier = Modifier.size(48.dp)
             ) {
                 Icon(Icons.Outlined.Info, contentDescription = "File info")
+            }
+        }
+
+        if (showInfo) {
+            Surface(
+                color = SurfaceContainerDark,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                Column(
+                    Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Location: ${item.pathLabel}", style = MaterialTheme.typography.bodyMedium)
+                    Text("Modified: ${item.dateLabel}", style = MaterialTheme.typography.bodyMedium)
+                    Text("Size: ${item.sizeLabel}", style = MaterialTheme.typography.bodyMedium)
+                    RecoverBadges(item.confidence, item.source)
+                }
             }
         }
 
@@ -164,7 +186,7 @@ fun PreviewScreen(
             if (file != null) {
                 LocalMediaContent(file, item.isVideo, item.name, scale, offset)
             } else {
-                UnavailableNote("Demo item · no file on this device.")
+                UnavailableNote("This file is no longer on the device.")
             }
 
             // Pinch hint chip (images only; videos use their own controls)
@@ -283,7 +305,7 @@ fun PreviewScreen(
                 OutlinedButton(
                     onClick = {
                         if (file != null) shareFile(context, file, item.isVideo)
-                        else onDemoNote("Demo item · nothing to share")
+                        else onNotice("This file is no longer on the device.")
                     },
                     modifier = Modifier
                         .weight(1f)
@@ -408,5 +430,25 @@ private fun shareFile(context: Context, file: File, isVideo: Boolean) {
         context.startActivity(Intent.createChooser(send, "Share file"))
     } catch (e: Exception) {
         Toast.makeText(context, "This file can't be shared", Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+private fun MissingFile(onBack: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("This item is no longer available.", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Run a new scan to refresh the results.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = OnSurfaceMuted
+        )
+        OutlinedButton(onClick = onBack, modifier = Modifier.height(48.dp)) {
+            Text("Back", color = PrimaryMint)
+        }
     }
 }

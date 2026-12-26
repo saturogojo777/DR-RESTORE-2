@@ -49,11 +49,17 @@ import com.drrestore.app.sms.SmsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.drrestore.app.data.AnalysisEntry
-import com.drrestore.app.data.DemoData
-import com.drrestore.app.data.DemoState
+import com.drrestore.app.data.Confidence
+import com.drrestore.app.data.Source
+import com.drrestore.app.data.formatSize
+import com.drrestore.app.scan.FileSignature
+import com.drrestore.app.scan.Integrity
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.compose.material3.CircularProgressIndicator
+import java.io.File
 import com.drrestore.app.data.SmsRecord
-import com.drrestore.app.ui.components.DemoDataChip
 import com.drrestore.app.ui.components.RecoverBadges
 import com.drrestore.app.ui.components.RecoveryMessageState
 import com.drrestore.app.ui.components.SectionLabel
@@ -73,7 +79,7 @@ import com.drrestore.app.ui.theme.WarningContainer
 fun AnalysisScreen(
     initialTab: String,
     onBack: () -> Unit,
-    onDemoNote: (String) -> Unit
+    onNotice: (String) -> Unit
 ) {
     var tab by remember {
         mutableStateOf(if (initialTab == "files") Tab.Files else Tab.Sms)
@@ -119,7 +125,7 @@ fun AnalysisScreen(
                 }
             }
 
-            if (tab == Tab.Sms) SmsSection(onDemoNote) else AnalysisSection(onDemoNote)
+            if (tab == Tab.Sms) SmsSection(onNotice) else AnalysisSection(onNotice)
 
             Spacer(Modifier.height(32.dp))
         }
@@ -156,8 +162,7 @@ private fun SegmentTab(
 }
 
 @Composable
-private fun SmsSection(onDemoNote: (String) -> Unit) {
-    val empty = DemoState.emptyLists
+private fun SmsSection(onNotice: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -175,9 +180,9 @@ private fun SmsSection(onDemoNote: (String) -> Unit) {
                 result.onSuccess { (name, parsed) ->
                     SmsStore.setImport(name, parsed.items)
                     val skippedNote = if (parsed.skipped > 0) " · ${parsed.skipped} skipped" else ""
-                    onDemoNote("Imported ${parsed.items.size} SMS from $name$skippedNote")
+                    onNotice("Imported ${parsed.items.size} SMS from $name$skippedNote")
                 }.onFailure { error ->
-                    onDemoNote("Couldn't import: ${error.message ?: "unreadable file"}")
+                    onNotice("Couldn't import: ${error.message ?: "unreadable file"}")
                 }
             }
         }
@@ -196,7 +201,7 @@ private fun SmsSection(onDemoNote: (String) -> Unit) {
                             ?: error("Can't open the destination")
                     }.isSuccess
                 }
-                onDemoNote(
+                onNotice(
                     if (saved) "Exported ${SmsStore.items.size} SMS to the file you chose"
                     else "Export failed. Nothing was changed."
                 )
@@ -221,7 +226,6 @@ private fun SmsSection(onDemoNote: (String) -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = OnSurfaceMuted
         )
-        if (!SmsStore.hasImport) DemoDataChip()
     }
 
     OutlinedButton(
@@ -241,7 +245,7 @@ private fun SmsSection(onDemoNote: (String) -> Unit) {
         Text("Choose backup file", color = PrimaryMint, fontWeight = FontWeight.SemiBold)
     }
 
-    if (empty) {
+    if (!SmsStore.hasImport) {
         // 13C — SMS list-specific empty state
         RecoveryMessageState(
             icon = Icons.Outlined.Description,
@@ -251,7 +255,7 @@ private fun SmsSection(onDemoNote: (String) -> Unit) {
             primaryLabel = "Choose backup file",
             onPrimary = { importLauncher.launch(backupTypes) },
             secondaryLabel = "Supported formats",
-            onSecondary = { onDemoNote("Only XML backups work in this build. CSV and JSON come later.") }
+            onSecondary = { onNotice("Only XML backups work in this build. CSV and JSON come later.") }
         )
         return
     }
@@ -272,10 +276,9 @@ private fun SmsSection(onDemoNote: (String) -> Unit) {
                 modifier = Modifier.size(28.dp)
             )
             Column {
-                Text(SmsStore.fileName ?: DemoData.smsBackupFileName, style = MaterialTheme.typography.titleMedium)
+                Text(SmsStore.fileName.orEmpty(), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (SmsStore.hasImport) "${SmsStore.items.size} messages · imported"
-                    else DemoData.smsBackupMeta,
+                    "${SmsStore.items.size} messages · imported",
                     style = MaterialTheme.typography.bodyMedium,
                     color = OnSurfaceMuted
                 )
@@ -304,7 +307,7 @@ private fun SmsSection(onDemoNote: (String) -> Unit) {
         }
     }
 
-    val records = if (SmsStore.hasImport) SmsStore.records() else DemoData.smsRecords
+    val records = SmsStore.records()
     records.forEach { record -> SmsRecordCard(record) }
 
     // Export / inbox-write honesty banner
@@ -366,30 +369,37 @@ private fun SmsRecordCard(record: SmsRecord) {
 }
 
 @Composable
-private fun AnalysisSection(onDemoNote: (String) -> Unit) {
-    val empty = DemoState.emptyLists
+private fun AnalysisSection(onNotice: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var check by remember { mutableStateOf<FileCheck?>(null) }
 
-    Text("Check a recovery export.", style = MaterialTheme.typography.headlineMedium)
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            busy = true
+            scope.launch {
+                val result = withContext(Dispatchers.IO) { FileCheck.run(context, uri) }
+                busy = false
+                if (result == null) onNotice("That file couldn't be checked.")
+                else check = result
+            }
+        }
+    }
+
+    Text("Check a file.", style = MaterialTheme.typography.headlineMedium)
     Text(
-        "Choose a file to inspect readability and preview quality. " +
-            "No whole-device scan is performed.",
+        "Choose a file to see its type and whether it looks complete. " +
+            "Only the file you choose is read.",
         style = MaterialTheme.typography.bodyLarge,
         color = OnSurfaceMuted
     )
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text(
-            "Labels are read from the export itself.",
-            style = MaterialTheme.typography.bodySmall,
-            color = OnSurfaceMuted
-        )
-        DemoDataChip()
-    }
 
     OutlinedButton(
-        onClick = { onDemoNote("Demo: system file picker arrives in Phase 4") },
+        onClick = { picker.launch(arrayOf("*/*")) },
+        enabled = !busy,
         modifier = Modifier
             .fillMaxWidth()
             .height(52.dp),
@@ -405,55 +415,26 @@ private fun AnalysisSection(onDemoNote: (String) -> Unit) {
         Text("Choose file", color = PrimaryMint, fontWeight = FontWeight.SemiBold)
     }
 
-    if (empty) {
-        // 13D — file-analysis list-specific empty state
-        RecoveryMessageState(
-            icon = Icons.Outlined.Info,
-            title = "Choose a file to analyze",
-            body = "Inspect a recovery export or image file. Labels come from " +
-                "the file itself — no whole-device scan runs.",
-            primaryLabel = "Choose file",
-            onPrimary = { onDemoNote("Demo: system file picker arrives in Phase 4") },
-            secondaryLabel = "How labels work",
-            onSecondary = {
-                onDemoNote("Demo: intact/partial/thumbnail-only describe usability")
-            }
-        )
-        return
+    if (busy) {
+        CircularProgressIndicator(color = PrimaryMint)
     }
 
-    Surface(color = SurfaceContainerDark, shape = RoundedCornerShape(16.dp)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(
-                Icons.Outlined.Description,
-                contentDescription = null,
-                tint = PrimaryMint,
-                modifier = Modifier.size(28.dp)
-            )
-            Column {
-                Text(DemoData.analysisFileName, style = MaterialTheme.typography.titleMedium)
+    val current = check
+    if (current == null) {
+        Surface(color = SurfaceContainerDark, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("No file checked yet", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    DemoData.analysisFileMeta,
+                    "Labels come from the file itself. No whole-device scan runs.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = OnSurfaceMuted
                 )
             }
         }
+        return
     }
 
-    SectionLabel("ANALYSIS RESULTS · ${DemoData.analysisEntries.size} ITEMS")
-
-    DemoData.analysisEntries.forEach { entry -> AnalysisCard(entry) }
-}
-
-@Composable
-private fun AnalysisCard(entry: AnalysisEntry) {
+    SectionLabel("FILE CHECK")
     Surface(color = SurfaceContainerDark, shape = RoundedCornerShape(16.dp)) {
         Row(
             Modifier
@@ -462,31 +443,79 @@ private fun AnalysisCard(entry: AnalysisEntry) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top
         ) {
-            Box(
-                Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(PrimaryContainerDark),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Outlined.Info,
-                    contentDescription = null,
-                    tint = OnSurfaceMuted,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+            Icon(
+                Icons.Outlined.Description,
+                contentDescription = null,
+                tint = PrimaryMint,
+                modifier = Modifier.size(28.dp)
+            )
             Column(
                 Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(entry.name, style = MaterialTheme.typography.titleMedium)
+                Text(current.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    entry.metaLabel,
+                    "${formatSize(current.size)} · ${current.detail}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = OnSurfaceMuted
                 )
-                RecoverBadges(entry.confidence, entry.source)
+                RecoverBadges(current.confidence, Source.Imported)
+            }
+        }
+    }
+}
+
+/** Result of checking one file the user picked. The copy is read in the app cache and deleted after. */
+private data class FileCheck(
+    val name: String,
+    val size: Long,
+    val detail: String,
+    val confidence: Confidence
+) {
+    companion object {
+        /** Files above this size are not copied; checking them would take too long. */
+        private const val MAX_BYTES = 512L * 1024 * 1024
+
+        fun run(context: Context, uri: Uri): FileCheck? {
+            val (name, declared) = context.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null, null, null
+            )?.use { c ->
+                if (c.moveToFirst()) {
+                    (c.getString(0) ?: "file") to (if (c.isNull(1)) -1L else c.getLong(1))
+                } else {
+                    "file" to -1L
+                }
+            } ?: ("file" to -1L)
+            if (declared > MAX_BYTES) return null
+
+            val tmp = File(context.cacheDir, "file_check.tmp")
+            return try {
+                val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+                    tmp.outputStream().use { out -> input.copyTo(out) }
+                    true
+                } ?: false
+                if (!copied) return null
+                val size = tmp.length()
+                val sig = if (size > 0L) FileSignature.inspect(tmp) else null
+                val type = sig?.detectedType
+                val detail = when {
+                    size == 0L -> "empty file"
+                    type == null -> "unknown file type · can't verify"
+                    else -> "$type · ${sig?.integrity?.label}"
+                }
+                val confidence = when {
+                    size == 0L -> Confidence.Partial
+                    type == null -> Confidence.Partial
+                    sig?.integrity == Integrity.OK -> Confidence.Intact
+                    else -> Confidence.Partial
+                }
+                FileCheck(name, size, detail, confidence)
+            } catch (e: Exception) {
+                null
+            } finally {
+                tmp.delete()
             }
         }
     }

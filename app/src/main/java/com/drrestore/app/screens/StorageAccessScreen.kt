@@ -71,7 +71,7 @@ import com.drrestore.app.ui.theme.WarningContainer
 /**
  * 03 All files access — grant / skip.
  *
- * Real behaviour (Phase 2):
+ * Behaviour:
  *  - Status is read from the system on every resume (see rememberAccessSnapshot).
  *  - "Open All files access" launches the real Android 11+ special-access page.
  *  - Photos & videos use the runtime media permission (READ_MEDIA_* on 13+).
@@ -82,7 +82,7 @@ import com.drrestore.app.ui.theme.WarningContainer
 fun StorageAccessScreen(
     onBack: () -> Unit,
     onContinue: () -> Unit,
-    onDemoNote: (String) -> Unit
+    onNotice: (String) -> Unit
 ) {
     val context = LocalContext.current
     val accessState = rememberAccessSnapshot()
@@ -112,7 +112,7 @@ fun StorageAccessScreen(
             if (ScopeStore.addFolder(context, uri)) {
                 folders = ScopeStore.folders(context)
             } else {
-                onDemoNote("This folder can't be kept with persistent access. Try another folder.")
+                onNotice("This folder can't be kept with persistent access. Try another folder.")
             }
         }
     }
@@ -293,7 +293,7 @@ fun StorageAccessScreen(
                 Button(
                     onClick = {
                         val opened = AccessStatus.open(context, AccessStatus.allFilesIntent(context))
-                        if (!opened) onDemoNote("Couldn't open Settings on this device.")
+                        if (!opened) onNotice("Couldn't open Settings on this device.")
                     },
                     modifier = Modifier
                         .fillMaxWidth()

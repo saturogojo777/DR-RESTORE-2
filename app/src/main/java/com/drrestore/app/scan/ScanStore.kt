@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.Environment
 import com.drrestore.app.data.Confidence
 import com.drrestore.app.permissions.AccessStatus
-import com.drrestore.app.data.DemoData
+import com.drrestore.app.data.formatSize
 import com.drrestore.app.data.RecoveredFile
 import com.drrestore.app.data.ResultTab
 import com.drrestore.app.data.Source
@@ -107,6 +107,19 @@ object ScanEngine {
             val item = describe(f, Source.Trash, isThumb = false, index = found.size)
                 .copy(fromMediaTrash = true, lastModified = if (row.modifiedMillis > 0) row.modifiedMillis else f.lastModified())
             found.add(item)
+        }
+        // Gallery: normal photos and videos from MediaStore. Works on both flavors
+        // with media read access, or with All files access.
+        if (AccessStatus.hasMediaRead(context) || AccessStatus.hasAllFiles(context)) {
+            for (row in MediaGallery.rows(context)) {
+                val f = File(row.path)
+                if (!f.isFile || !f.canRead()) continue
+                if (!seenPaths.add(f.absolutePath)) continue
+                found.add(
+                    describe(f, Source.Gallery, isThumb = false, index = found.size, verify = false)
+                        .copy(lastModified = if (row.modifiedMillis > 0) row.modifiedMillis else f.lastModified())
+                )
+            }
         }
         val queue = ArrayDeque<DirCtx>()
         // Play edition: no folder walk (All-files access is not requested). Only MediaStore trash above.
@@ -229,9 +242,16 @@ object ScanEngine {
      * Builds the item and reads its header and end marker. Thumbnails skip the
      * signature check: they are already labeled thumbnail-only.
      */
-    private fun describe(file: File, source: Source, isThumb: Boolean, index: Int): ScannedFile {
+    private fun describe(
+        file: File,
+        source: Source,
+        isThumb: Boolean,
+        index: Int,
+        verify: Boolean = true
+    ): ScannedFile {
         val size = file.length()
-        val sig = if (!isThumb && size > 0L) FileSignature.inspect(file) else null
+        // Gallery files are not verified byte-by-byte (cheap listing); only size is checked.
+        val sig = if (verify && !isThumb && size > 0L) FileSignature.inspect(file) else null
         val truncated = sig?.integrity == Integrity.TRUNCATED
         val confidence = when {
             isThumb -> Confidence.ThumbnailOnly
@@ -276,8 +296,8 @@ object ScanEngine {
 }
 
 /**
- * In-memory holder of the latest real scan. Results read from here when a real
- * scan exists; otherwise they fall back to labeled DEMO data.
+ * In-memory holder of the latest real scan. Results read from here. Nothing is
+ * shown until a scan has run.
  */
 object ScanStore {
 
@@ -307,9 +327,9 @@ object ScanStore {
 
     fun recoveredById(id: String): RecoveredFile? = byId(id)?.toRecovered()
 
-    /** Results for a tab: real scan when present, labeled demo data otherwise. */
+    /** Results for a tab from the last real scan. Empty when no scan has run. */
     fun visibleFiles(tab: ResultTab): List<RecoveredFile> {
-        val real = latest ?: return DemoData.filesFor(tab)
+        val real = latest ?: return emptyList()
         return real.files.filter { matches(it, tab) }.map { it.toRecovered() }
     }
 
@@ -321,6 +341,7 @@ object ScanStore {
         ResultTab.Hidden -> item.source == Source.Hidden
         ResultTab.Thumbnail -> item.isThumbnail
         ResultTab.Cache -> item.source == Source.Cache && !item.isThumbnail
+        ResultTab.Gallery -> item.source == Source.Gallery
     }
 
     private fun ScannedFile.toRecovered(): RecoveredFile {
@@ -336,7 +357,7 @@ object ScanStore {
         return RecoveredFile(
             id = id,
             name = name,
-            sizeLabel = DemoData.formatSize(size),
+            sizeLabel = formatSize(size),
             dateLabel = SimpleDateFormat("d MMM, HH:mm", Locale.ENGLISH).format(lastModified),
             pathLabel = path,
             confidence = confidence,

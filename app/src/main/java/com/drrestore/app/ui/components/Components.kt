@@ -76,6 +76,7 @@ fun sourceIcon(source: Source): ImageVector = when (source) {
     Source.Notification -> Icons.Outlined.NotificationsNone
     Source.Backup -> Icons.Outlined.Description
     Source.Imported -> Icons.Outlined.FileUpload
+    Source.Gallery -> Icons.Outlined.Image
 }
 
 private fun sourceAccent(source: Source): Color = when (source) {
@@ -161,21 +162,6 @@ fun RecoverBadges(
             outlined = true
         )
     }
-}
-
-// ---------------------------------------------------------------------------
-// Demo-data chip — every sample screen labels its content.
-// ---------------------------------------------------------------------------
-
-@Composable
-fun DemoDataChip(label: String = "Demo data") {
-    RecoveryBadge(
-        text = label,
-        icon = Icons.Outlined.Image,
-        container = Color.Transparent,
-        foreground = SecondaryLavender,
-        outlined = true
-    )
 }
 
 @Composable

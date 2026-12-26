@@ -19,7 +19,9 @@ enum class Source(val label: String, val isFileSource: Boolean) {
     Carved("carved", true),
     Notification("notification", false),
     Backup("backup", false),
-    Imported("imported", false)
+    Imported("imported", false),
+    /** A normal photo or video listed by MediaStore (not deleted). Shown for review. */
+    Gallery("gallery", true)
 }
 
 /** Thumbnail group holds thumbnail bytes, whose truthful source is `cache`. */
@@ -27,7 +29,8 @@ enum class ResultTab(val label: String, val source: Source) {
     Trash("Trash", Source.Trash),
     Hidden("Hidden", Source.Hidden),
     Thumbnail("Thumbnail", Source.Cache),
-    Cache("Cache", Source.Cache)
+    Cache("Cache", Source.Cache),
+    Gallery("Gallery", Source.Gallery)
 }
 
 data class RecoveredFile(
@@ -75,14 +78,6 @@ data class SmsRecord(
     val source: Source = Source.Backup
 )
 
-data class AnalysisEntry(
-    val id: String,
-    val name: String,
-    val metaLabel: String,
-    val confidence: Confidence,
-    val source: Source = Source.Carved
-)
-
 data class RestoredEntry(
     val id: String,
     val name: String,
@@ -91,6 +86,6 @@ data class RestoredEntry(
     val whenLabel: String,
     val confidence: Confidence,
     val source: Source,
-    /** Short SHA-256 of the restored bytes, for proof the copy matches. Null for demo rows. */
+    /** Short SHA-256 of the restored bytes, for proof the copy matches. Null when not hashed. */
     val hashLabel: String? = null
 )

@@ -4,7 +4,7 @@ import android.content.Context
 import com.drrestore.app.data.Confidence
 import com.drrestore.app.data.RestoredEntry
 import com.drrestore.app.data.Source
-import com.drrestore.app.data.DemoData
+import com.drrestore.app.data.formatSize
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -108,11 +108,11 @@ object RestoreHistory {
     }
 }
 
-/** Real history row for the Settings screen. Demo rows are used only when there is none. */
+/** History row for the Settings screen. */
 fun RestoreHistory.Record.toEntry(): RestoredEntry = RestoredEntry(
     id = id,
     name = if (ok) restoredName else "$name (failed)",
-    sizeLabel = DemoData.formatSize(sizeBytes),
+    sizeLabel = formatSize(sizeBytes),
     destination = destination,
     whenLabel = SimpleDateFormat("d MMM, HH:mm", Locale.ENGLISH).format(Date(whenMillis)),
     confidence = Confidence.values().firstOrNull { it.label == confidence } ?: Confidence.Partial,

@@ -34,6 +34,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,13 +45,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.drrestore.app.data.DemoData
-import com.drrestore.app.data.DemoState
 import com.drrestore.app.permissions.AccessLevel
 import com.drrestore.app.permissions.rememberAccessSnapshot
 import com.drrestore.app.restore.RestoreHistory
 import com.drrestore.app.restore.toEntry
-import com.drrestore.app.ui.components.DemoDataChip
 import com.drrestore.app.ui.components.RecoverBadges
 import com.drrestore.app.ui.components.RecoveryMessageState
 import com.drrestore.app.ui.components.SectionLabel
@@ -58,23 +59,26 @@ import com.drrestore.app.ui.theme.SecondaryLavender
 import com.drrestore.app.ui.theme.SurfaceContainerDark
 import com.drrestore.app.ui.theme.SurfaceHighestDark
 import com.drrestore.app.ui.theme.WarningAmber
+import com.drrestore.app.BuildConfig
+import com.drrestore.app.data.StorageUsage
+import com.drrestore.app.data.formatSize
+import androidx.compose.ui.platform.LocalContext
 
 /**
  * 12 Settings — permission status, storage usage, about, privacy,
- * restore history (with its own empty state), plus demo-state previews.
+ * restore history (with its own empty state).
  */
 @Composable
 fun SettingsScreen(
     onOpenStorage: () -> Unit,
     onOpenWhatsSetup: () -> Unit,
     onGoRecovery: () -> Unit,
-    onDemoNote: (String) -> Unit
+    onNotice: (String) -> Unit
 ) {
     // Real system status, re-read on every resume.
     val access = rememberAccessSnapshot().value
     val level = access.level
     val granted = level == AccessLevel.FULL
-    val empty = DemoState.emptyLists
 
     Column(
         Modifier
@@ -82,20 +86,11 @@ fun SettingsScreen(
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = { onDemoNote("Demo: Settings is a bottom-nav root") },
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
-            Text("Settings", style = MaterialTheme.typography.titleLarge)
-        }
+        Text(
+            "Settings",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)
+        )
 
         Column(
             Modifier
@@ -164,33 +159,27 @@ fun SettingsScreen(
 
             SectionLabel("STORAGE")
 
+            val context = LocalContext.current
+            var usage by remember { mutableStateOf(StorageUsage.measure(context)) }
             Surface(color = SurfaceContainerDark, shape = RoundedCornerShape(18.dp)) {
                 Column(
                     Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "DR-RESTORE uses 126 MB",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        DemoDataChip()
-                    }
-                    LinearProgressIndicator(
-                        progress = { 0.78f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp)),
-                        color = PrimaryMint,
-                        trackColor = SurfaceHighestDark
+                    Text(
+                        "DR-RESTORE uses ${formatSize(usage.total)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        "Recovered 98 MB · Temporary 28 MB",
+                        "Restored copies · ${formatSize(usage.restored)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = OnSurfaceMuted
+                    )
+                    Text(
+                        "Temporary files · ${formatSize(usage.temporary)}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = OnSurfaceMuted
                     )
@@ -201,22 +190,18 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier
                             .clickable {
-                                onDemoNote(
-                                    "Demo: clears cache only — recovered files are never deleted"
-                                )
+                                usage = StorageUsage.clearTemporary(context)
+                                onNotice("Temporary files cleared. Restored copies were kept.")
                             }
-                            .padding(vertical = 6.dp)
+                            .padding(vertical = 14.dp)
                     )
                 }
             }
 
             SectionLabel("RESTORE HISTORY")
 
-            // Real restores first. Demo rows only when no real restore exists, and they are labeled.
-            val realRestores: List<com.drrestore.app.data.RestoredEntry> =
-                if (empty) emptyList() else RestoreHistory.load().map { it.toEntry() }
             val restoreRows: List<com.drrestore.app.data.RestoredEntry> =
-                if (empty) emptyList() else realRestores.ifEmpty { DemoData.restored }
+                RestoreHistory.load().map { it.toEntry() }
             if (restoreRows.isEmpty()) {
                 // 13E — restore-history empty state
                 Surface(color = SurfaceContainerDark, shape = RoundedCornerShape(18.dp)) {
@@ -229,12 +214,11 @@ fun SettingsScreen(
                         onPrimary = onGoRecovery,
                         secondaryLabel = "How restoring works",
                         onSecondary = {
-                            onDemoNote("Demo: restore copies files, originals stay untouched")
+                            onNotice("Restores copy files. Originals stay untouched.")
                         }
                     )
                 }
             } else {
-                if (realRestores.isEmpty()) DemoDataChip()
                 restoreRows.forEach { entry ->
                     Surface(color = SurfaceContainerDark, shape = RoundedCornerShape(16.dp)) {
                         Column(
@@ -262,36 +246,15 @@ fun SettingsScreen(
                 }
             }
 
-            SectionLabel("DEMO DATA")
-
-            Surface(color = SurfaceContainerDark, shape = RoundedCornerShape(18.dp)) {
-                Column {
-                    ToggleRow(
-                        title = "Preview empty lists",
-                        subtitle = "Shows section-13 empty states in every list",
-                        checked = DemoState.emptyLists,
-                        onCheckedChange = { DemoState.emptyLists = it }
-                    )
-                    ToggleRow(
-                        title = "Preview error state",
-                        subtitle = "Shows the results read-error (S02) state",
-                        checked = DemoState.resultsError,
-                        onCheckedChange = { DemoState.resultsError = it }
-                    )
-                }
-            }
-
             SectionLabel("ABOUT & PRIVACY")
 
             PermissionRow(
                 icon = Icons.Outlined.HelpOutline,
                 title = "About DR-RESTORE",
-                status = "Version 0.1.0 · UI demo build",
+                status = "Version ${BuildConfig.VERSION_NAME}",
                 statusColor = OnSurfaceMuted,
                 onClick = {
-                    onDemoNote(
-                        "DR-RESTORE 0.1.0 — UI-first demo. Recovery engine ships in Phases 2–4."
-                    )
+                    onNotice("DR-RESTORE ${BuildConfig.VERSION_NAME} · recovery runs on this device only.")
                 }
             )
             PermissionRow(
@@ -300,7 +263,7 @@ fun SettingsScreen(
                 status = "On-device · no uploads",
                 statusColor = PrimaryMint,
                 onClick = {
-                    onDemoNote("Demo: app-owned HTTPS privacy URL configures in Phase 5")
+                    onNotice("No privacy page is linked in this build. Nothing leaves this device.")
                 }
             )
 
@@ -370,40 +333,5 @@ private fun PermissionRow(
                 tint = OnSurfaceMuted
             )
         }
-    }
-}
-
-@Composable
-private fun ToggleRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                DemoDataChip()
-            }
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = OnSurfaceMuted)
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = PrimaryMint,
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary
-            )
-        )
     }
 }
