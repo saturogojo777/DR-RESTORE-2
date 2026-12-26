@@ -50,6 +50,9 @@ android {
                 storePassword = keystoreProps.getProperty("storePassword")
                 keyAlias = keystoreProps.getProperty("keyAlias")
                 keyPassword = keystoreProps.getProperty("keyPassword")
+                // v1 (JAR) signing as well as v2: older installers and verifiers read v1.
+                enableV1Signing = true
+                enableV2Signing = true
             }
         }
     }
