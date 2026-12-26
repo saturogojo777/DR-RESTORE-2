@@ -300,9 +300,6 @@ object ScanStore {
 
     fun byId(id: String): ScannedFile? = latest?.files?.firstOrNull { it.id == id }
 
-    /** Number of items in the last real scan; 0 when no scan has run. */
-    fun totalCount(): Int = latest?.files?.size ?: 0
-
     /** "d MMM, HH:mm" of the last committed real scan, or null if none. */
     fun lastScanLabel(): String? = latest?.let {
         SimpleDateFormat("d MMM, HH:mm", Locale.ENGLISH).format(it.finishedAt)
@@ -316,8 +313,8 @@ object ScanStore {
         return real.files.filter { matches(it, tab) }.map { it.toRecovered() }
     }
 
-    /** Total candidate count for the title; demo total when no real scan exists. */
-    fun totalCount(): Int = latest?.files?.size ?: DemoData.allFiles.size
+    /** Total candidate count from the last real scan; 0 when no scan has run. */
+    fun totalCount(): Int = latest?.files?.size ?: 0
 
     private fun matches(item: ScannedFile, tab: ResultTab): Boolean = when (tab) {
         ResultTab.Trash -> item.source == Source.Trash
