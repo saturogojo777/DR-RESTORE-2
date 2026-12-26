@@ -178,7 +178,7 @@ private fun SmsSection(onNotice: (String) -> Unit) {
                     }
                 }
                 result.onSuccess { (name, parsed) ->
-                    SmsStore.setImport(name, parsed.items)
+                    SmsStore.setImport(context, name, parsed.items)
                     val skippedNote = if (parsed.skipped > 0) " · ${parsed.skipped} skipped" else ""
                     onNotice("Imported ${parsed.items.size} SMS from $name$skippedNote")
                 }.onFailure { error ->
@@ -492,11 +492,26 @@ private data class FileCheck(
 
             val tmp = File(context.cacheDir, "file_check.tmp")
             return try {
+                // Cap while copying: the size may be unknown, so the declared size alone is not enough.
+                var tooLarge = false
                 val copied = context.contentResolver.openInputStream(uri)?.use { input ->
-                    tmp.outputStream().use { out -> input.copyTo(out) }
+                    tmp.outputStream().use { out ->
+                        val buffer = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            total += read
+                            if (total > MAX_BYTES) {
+                                tooLarge = true
+                                break
+                            }
+                            out.write(buffer, 0, read)
+                        }
+                    }
                     true
                 } ?: false
-                if (!copied) return null
+                if (!copied || tooLarge) return null
                 val size = tmp.length()
                 val sig = if (size > 0L) FileSignature.inspect(tmp) else null
                 val type = sig?.detectedType

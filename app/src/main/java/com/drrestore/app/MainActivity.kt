@@ -12,6 +12,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         com.drrestore.app.data.ObservedStore.init(applicationContext)
         com.drrestore.app.restore.RestoreHistory.init(applicationContext)
+        com.drrestore.app.sms.SmsStore.init(applicationContext)
         enableEdgeToEdge()
         setContent {
             DRRestoreTheme {

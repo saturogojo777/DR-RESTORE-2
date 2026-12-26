@@ -2,7 +2,6 @@ package com.drrestore.app.screens
 
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.drrestore.app.permissions.AccessLevel
 import com.drrestore.app.permissions.AccessStatus
-import com.drrestore.app.permissions.ScopeStore
 import com.drrestore.app.permissions.rememberAccessSnapshot
 import com.drrestore.app.ui.theme.OnSurfaceMuted
 import com.drrestore.app.ui.theme.PrimaryContainerDark
@@ -90,31 +88,12 @@ fun StorageAccessScreen(
     val level = access.level
 
     var mediaAttempted by rememberSaveable { mutableStateOf(false) }
-    var folders by remember { mutableStateOf(ScopeStore.folders(context)) }
 
     val mediaLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->
         mediaAttempted = true
         accessState.value = AccessStatus.read(context)
-    }
-
-    val photoLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(50)
-    ) { uris ->
-        if (uris.isNotEmpty()) ScopeStore.recordMediaPicks(uris.size)
-    }
-
-    val folderLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        if (uri != null) {
-            if (ScopeStore.addFolder(context, uri)) {
-                folders = ScopeStore.folders(context)
-            } else {
-                onNotice("This folder can't be kept with persistent access. Try another folder.")
-            }
-        }
     }
 
     val specialLabel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -227,35 +206,6 @@ fun StorageAccessScreen(
                         ok = access.mediaRead,
                         value = if (access.mediaRead) "Granted" else "Not granted"
                     )
-                    StatusLine(
-                        label = "Folders you picked",
-                        ok = folders.isNotEmpty(),
-                        value = if (folders.isEmpty()) "None" else "${folders.size} kept"
-                    )
-                    folders.forEach { uri ->
-                        Row(
-                            Modifier.padding(start = 36.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.Outlined.Folder,
-                                contentDescription = null,
-                                tint = OnSurfaceMuted,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                ScopeStore.folderLabel(uri),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = OnSurfaceMuted
-                            )
-                        }
-                    }
-                    StatusLine(
-                        label = "Photos picked this session",
-                        ok = ScopeStore.sessionPickedMedia > 0,
-                        value = ScopeStore.sessionPickedMedia.toString()
-                    )
                 }
             }
 
@@ -266,7 +216,7 @@ fun StorageAccessScreen(
                     container = WarningContainer,
                     title = "Access wasn't allowed",
                     body = "Denied is not an app failure. You can try again, " +
-                        "pick photos or folders, or continue."
+                        "or continue without it."
                 )
             }
 
@@ -324,35 +274,7 @@ fun StorageAccessScreen(
                 }
             }
 
-            OutlinedButton(
-                onClick = {
-                    photoLauncher.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp),
-                shape = RoundedCornerShape(26.dp)
-            ) {
-                Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Pick photos & videos")
-            }
-
-            OutlinedButton(
-                onClick = { folderLauncher.launch(null) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp),
-                shape = RoundedCornerShape(26.dp)
-            ) {
-                Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Pick a folder")
-            }
-
-            if (level != AccessLevel.NONE || folders.isNotEmpty() || ScopeStore.sessionPickedMedia > 0) {
+            if (level != AccessLevel.NONE) {
                 Button(
                     onClick = onContinue,
                     modifier = Modifier

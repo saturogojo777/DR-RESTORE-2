@@ -61,6 +61,7 @@ private val bottomRoutes = bottomDestinations.map { it.route }.toSet()
 @Composable
 fun DrRestoreApp() {
     val navController = rememberNavController()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarScope = androidx.compose.runtime.rememberCoroutineScope()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -116,7 +117,9 @@ fun DrRestoreApp() {
             composable("splash") {
                 SplashScreen(
                     onFinished = {
-                        navController.navigate("onboarding") {
+                        // First launch shows onboarding; later launches go straight to Home.
+                        val next = if (com.drrestore.app.data.AppFlags.onboarded(context)) "home" else "onboarding"
+                        navController.navigate(next) {
                             popUpTo("splash") { inclusive = true }
                         }
                     },
@@ -126,11 +129,13 @@ fun DrRestoreApp() {
             composable("onboarding") {
                 OnboardingScreen(
                     onSkip = {
+                        com.drrestore.app.data.AppFlags.markOnboarded(context)
                         navController.navigate("home") {
                             popUpTo("onboarding") { inclusive = true }
                         }
                     },
                     onDone = { toPermissions ->
+                        com.drrestore.app.data.AppFlags.markOnboarded(context)
                         navController.navigate(if (toPermissions) "storage" else "home") {
                             popUpTo("onboarding") { inclusive = true }
                         }

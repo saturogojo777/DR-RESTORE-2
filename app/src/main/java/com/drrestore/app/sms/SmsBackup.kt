@@ -10,10 +10,13 @@ import androidx.compose.runtime.setValue
 import com.drrestore.app.data.Confidence
 import com.drrestore.app.data.Source
 import com.drrestore.app.data.SmsRecord
+import org.json.JSONArray
+import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlSerializer
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.text.SimpleDateFormat
@@ -44,9 +47,41 @@ object SmsStore {
     val hasImport: Boolean
         get() = fileName != null
 
-    fun setImport(name: String, imported: List<ImportedSms>) {
+    private var storeFile: File? = null
+
+    /** Loads the last imported backup so Home and Analysis still show it after a restart. */
+    fun init(context: Context) {
+        if (storeFile != null) return
+        val f = File(context.filesDir, "sms_import.json")
+        storeFile = f
+        if (!f.exists()) return
+        runCatching {
+            val obj = JSONObject(f.readText())
+            val arr = obj.getJSONArray("items")
+            val loaded = (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                ImportedSms(o.getString("address"), o.getLong("dateMillis"), o.getInt("type"), o.getString("body"))
+            }
+            fileName = obj.getString("fileName")
+            items = loaded
+        }
+    }
+
+    fun setImport(context: Context, name: String, imported: List<ImportedSms>) {
+        init(context)
         fileName = name
         items = imported
+        val arr = JSONArray()
+        imported.forEach { sms ->
+            arr.put(
+                JSONObject()
+                    .put("address", sms.address)
+                    .put("dateMillis", sms.dateMillis)
+                    .put("type", sms.type)
+                    .put("body", sms.body)
+            )
+        }
+        storeFile?.writeText(JSONObject().put("fileName", name).put("items", arr).toString())
     }
 
     fun records(): List<SmsRecord> = items.mapIndexed { index, sms ->

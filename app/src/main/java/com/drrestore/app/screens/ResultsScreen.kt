@@ -187,7 +187,7 @@ fun ResultsScreen(
             // Title block
             item {
                 Text(
-                    "${ScanStore.totalCount()} recoverable items",
+                    "${ScanStore.totalCount()} items in this scan",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold
                 )

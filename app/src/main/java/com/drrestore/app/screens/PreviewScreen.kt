@@ -78,6 +78,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import com.drrestore.app.ui.components.RecoverBadges
+import com.drrestore.app.ui.components.decodeSampled
 import com.drrestore.app.ui.theme.OnSurfaceMuted
 import com.drrestore.app.ui.theme.PrimaryContainerDark
 import com.drrestore.app.ui.theme.PrimaryMint
@@ -405,17 +406,6 @@ private fun UnavailableNote(text: String) {
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(24.dp)
     )
-}
-
-/** Decodes at most ~2048 px on the long side so large photos do not run out of memory. */
-private fun decodeSampled(file: File, maxDim: Int = 2048): ImageBitmap? {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(file.absolutePath, bounds)
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-    var sample = 1
-    while (bounds.outWidth / sample > maxDim || bounds.outHeight / sample > maxDim) sample *= 2
-    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-    return BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
 }
 
 /** Opens the system share sheet with a content:// URI from FileProvider. */

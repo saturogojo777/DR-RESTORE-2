@@ -181,6 +181,17 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun ThumbnailBox(item: RecoveredFile, size: Int = 72) {
+    // Real thumbnail for photos found on the device; a plain icon for videos or when
+    // the file cannot be decoded (for example, a partial file).
+    val bitmap by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+        initialValue = null,
+        key1 = item.id
+    ) {
+        val file = if (item.isVideo) null else com.drrestore.app.scan.ScanStore.byId(item.id)?.file
+        value = if (file == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            ThumbnailCache.get(item.id, file)
+        }
+    }
     Box(
         Modifier
             .size(size.dp)
@@ -188,12 +199,22 @@ fun ThumbnailBox(item: RecoveredFile, size: Int = 72) {
             .background(SurfaceHighestDark),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            if (item.isVideo) Icons.Outlined.PlayArrow else Icons.Outlined.Image,
-            contentDescription = null,
-            tint = OnSurfaceMuted,
-            modifier = Modifier.size((size / 3).dp)
-        )
+        val shown = bitmap
+        if (shown != null) {
+            androidx.compose.foundation.Image(
+                bitmap = shown,
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.size(size.dp)
+            )
+        } else {
+            Icon(
+                if (item.isVideo) Icons.Outlined.PlayArrow else Icons.Outlined.Image,
+                contentDescription = null,
+                tint = OnSurfaceMuted,
+                modifier = Modifier.size((size / 3).dp)
+            )
+        }
     }
 }
 
