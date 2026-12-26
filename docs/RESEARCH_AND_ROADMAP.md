@@ -97,3 +97,10 @@ Changes this round (CI compile only, no device run):
 Already present before this round (checked against the spec text): 13-screen order, Material 3 dark tokens, confidence/source badges, list-specific empty states, loading skeletons, Results tabs with counts, "Source = origin · Confidence = usability" note, onboarding slide counter, All-files access reason screen, and the Compose badge/card/message components.
 
 Still open against the spec: exact pixel match to PNG mockups (not checked), Results empty copy per tab, S03 denied-state layout check, and device testing of every state.
+
+## 8. Round 5: per-tab Results empty states
+
+- Results empty state now follows the spec per tab: Trash, Hidden, Thumbnail and Cache each have their own title and body.
+- It triggers whenever the selected tab has zero items (real scan or demo), and stays separate from the error state (S02).
+- Still open: the "Scan again" action on the empty state fires a demo note, not a real scan start. Wiring it to Home → scan is a follow-up.
+- Still open: Home "Recently recovered" and the file-analysis counts are demo data.

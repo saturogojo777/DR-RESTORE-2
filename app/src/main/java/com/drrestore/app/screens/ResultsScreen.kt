@@ -299,14 +299,23 @@ fun ResultsScreen(
                         isError = true
                     )
                 }
-            } else if (emptyLists) {
-                // 13A — list-specific empty state, badges not shown (no items).
+            } else if (allForTab.isEmpty()) {
+                // 13A–13D — successful query with zero items. Distinct copy per tab.
+                val (emptyTitle, emptyBody) = when (tab) {
+                    ResultTab.Trash -> "No deleted files found" to
+                        "Try another folder or import a backup. Android may block deleted data in private or secure storage."
+                    ResultTab.Hidden -> "No hidden files found" to
+                        "Hidden folders and dot-files were checked. Android may block private or secure storage."
+                    ResultTab.Thumbnail -> "No preview-only items found" to
+                        "Thumbnails are only previews. Nothing matched in readable storage."
+                    ResultTab.Cache -> "No cache items found" to
+                        "No readable app cache matched. Cache data is not always available on Android."
+                }
                 item {
                     RecoveryMessageState(
                         icon = Icons.Outlined.Download,
-                        title = "No deleted files found",
-                        body = "Try another folder or import a backup. Android may " +
-                            "block deleted data in private or secure storage.",
+                        title = emptyTitle,
+                        body = emptyBody,
                         primaryLabel = "Scan again",
                         onPrimary = { onDemoNote("Demo: scanning starts from Home → Photo Recovery") },
                         secondaryLabel = "Choose folder",
