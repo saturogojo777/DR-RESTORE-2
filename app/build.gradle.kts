@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -7,7 +9,7 @@ plugins {
 // One project-wide signing key (signing/dr-restore-release.p12). Every build,
 // debug or release, is signed with it, so each new CI build installs as an
 // update over the previous one instead of as a different app.
-val keystoreProps = java.util.Properties().apply {
+val keystoreProps = Properties().apply {
     val f = rootProject.file("signing/keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
