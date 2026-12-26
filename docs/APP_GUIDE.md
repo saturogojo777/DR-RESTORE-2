@@ -158,15 +158,15 @@ What was checked, and how.
 
 ## Release signing
 
-- Key: `signing/dr-restore-release.p12` (PKCS12, alias `dr-restore`, RSA 2048, valid to 2056).
-  Its password and alias are in `signing/keystore.properties`.
-- Certificate SHA-256: `AC:A5:47:38:D1:D4:DD:92:7D:BF:D0:11:A0:6A:EB:33:4A:F9:CD:C5:BE:85:EE:AA:B3:61:D5:4B:48:B3:41:01`
-- Both debug and release builds use this key, so new CI builds install as updates.
-- The key is committed to a **private** repo because the sandbox cannot create GitHub secrets. If the repo is ever made public or shared, rotate the key (new keystore, new fingerprint) and move the password into a secret.
+- Key: kept **locally only** in `signing/` (ignored by git, never committed). Files: `signing/dr-restore-release.p12` (PKCS12, alias `dr-restore`, RSA 2048) and `signing/keystore.properties` (password).
+- Certificate SHA-256 (rotated key): `44:9A:91:4E:70:35:06:ED:EF:57:FA:83:70:66:A9:A9:B3:42:69:9C:30:73:07:A5:92:94:A5:A7:A2:C0:21:4F`
+- Keep an offline backup of both files. If they are lost, future updates cannot be signed with the same key.
+- The key was rotated because the old key was committed to git. Builds signed with the old key (for example run 30) cannot be updated in place by the new key: Android sees a different signer and asks to uninstall first.
+- CI builds do not have the key (GitHub secrets cannot be set from this sandbox), so CI APKs use the default debug key. Release APKs are built locally with the key in `signing/`.
 - A self-made key is not a trusted store certificate. Play Protect can still warn "unknown developer"; the warning is about the signer, not the code.
 
 ## Get the build and check its signer
 
 - Latest APK: branch `apk-artifacts` in this repo (file `DR-RESTORE-debug-v0.1.0+run<N>-<date>.apk`, plus `.sha256.txt`).
-- Verified on run 30: signer fingerprint matches the project key above; APK sha256 `a90ce276cb046ffcded59ce25c4f15366d34c93f90b79aac87172e3c826fbf80`.
+- Verified on run 30 (old key, now retired): APK sha256 `a90ce276cb046ffcded59ce25c4f15366d34c93f90b79aac87172e3c826fbf80`.
 - To check yourself: `unzip -p app.apk META-INF/CERT.RSA | openssl pkcs7 -inform DER -print_certs | openssl x509 -noout -fingerprint -sha256`.

@@ -12,3 +12,6 @@ captures/
 *.ap_
 *.dex
 google_drive/
+
+# Release signing key: local only, never commit (see docs/APP_GUIDE.md).
+signing/
