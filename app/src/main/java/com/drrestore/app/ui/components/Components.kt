@@ -42,6 +42,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -183,13 +190,12 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 fun ThumbnailBox(item: RecoveredFile, size: Int = 72) {
     // Real thumbnail for photos found on the device; a plain icon for videos or when
     // the file cannot be decoded (for example, a partial file).
-    val bitmap by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(
-        initialValue = null,
-        key1 = item.id
-    ) {
+    val bitmap: ImageBitmap? by produceState<ImageBitmap?>(initialValue = null, key1 = item.id) {
         val file = if (item.isVideo) null else com.drrestore.app.scan.ScanStore.byId(item.id)?.file
-        value = if (file == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            ThumbnailCache.get(item.id, file)
+        value = if (file == null) {
+            null
+        } else {
+            withContext(Dispatchers.IO) { ThumbnailCache.get(item.id, file) }
         }
     }
     Box(
@@ -201,10 +207,10 @@ fun ThumbnailBox(item: RecoveredFile, size: Int = 72) {
     ) {
         val shown = bitmap
         if (shown != null) {
-            androidx.compose.foundation.Image(
+            Image(
                 bitmap = shown,
                 contentDescription = null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier.size(size.dp)
             )
         } else {

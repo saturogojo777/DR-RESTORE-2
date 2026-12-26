@@ -19,10 +19,11 @@ what the user does, and what happens. Roman Urdu is used for explanation; UI lab
 ## Flow: first run to first restore
 
 1. **Splash** — app opens. If startup fails, "We couldn't start" with Retry.
-2. **Onboarding (3 slides)** — what the app does and what it does not do. Skip is allowed.
+2. **Onboarding (3 slides, first launch only)** — what the app does and what it does not do. Skip is allowed. Later launches go straight to Home.
 3. **Storage access** — the user grants access. Sideload build asks for *All files access*
    (Settings page). Play build asks for *photos and videos* only. Nothing is granted
-   automatically; the status row shows what is really granted.
+   automatically; the status row shows what is really granted. The old "Pick photos" and
+   "Pick a folder" buttons were removed: they did not feed the scan.
 4. **Home** — four tools and the last restored file.
 5. **Scan** (Photo Recovery) → **Recovered** list → **Preview** → select → **Restore**.
 
@@ -52,7 +53,7 @@ what the user does, and what happens. Roman Urdu is used for explanation; UI lab
 
 ### 3. Recovered (Results)
 - **Where:** bottom nav "Recovered", or after a scan.
-- **Tabs:** Trash, Hidden, Thumbnail, Cache, Gallery. Each tab has its own empty copy.
+- **Tabs:** Trash, Hidden, Thumbnail, Cache, Gallery. Each tab has its own empty copy. Photo rows show a real thumbnail; videos show an icon.
 - **Grouping:** items are grouped by date (TODAY / EARLIER), then by category
   (VIDEOS, PHOTOS, OTHER FILES).
 - **User does:** taps an item to preview; taps the select button in the top bar to select several items;
@@ -93,6 +94,7 @@ what the user does, and what happens. Roman Urdu is used for explanation; UI lab
 - **What happens:** the file is parsed. Messages are listed with confidence badges (`backup`
   source). "Export these messages (XML)" writes the imported messages to a file the user chooses.
 - **Limits:** only XML backups. CSV and JSON are not supported yet. No SMS inbox is read.
+- **Persistence:** the imported backup is kept in the app's private storage, so Home and Analysis still show it after a restart.
 - **Empty state:** "No SMS backup imported" with the supported format.
 
 ### 8. Analysis — File check
@@ -150,7 +152,7 @@ What was checked, and how.
 ## Not in this build
 
 - Sort and filter controls, text search in Messages, deleted-SMS scanning, CSV/JSON SMS import,
-  folder picker in Results, and a privacy-policy page. These were removed rather than left as
+  picking files or folders outside the scan, and a privacy-policy page. These were removed rather than left as
   placeholder buttons.
 - Release signing (a keystore is needed for a trusted signature and fewer Play Protect warnings).
 
