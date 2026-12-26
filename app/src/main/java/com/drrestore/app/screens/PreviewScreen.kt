@@ -1,5 +1,13 @@
 package com.drrestore.app.screens
 
+import android.content.Context
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.widget.MediaController
+import android.widget.Toast
+import android.widget.VideoView
+import androidx.core.content.FileProvider
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +54,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -82,6 +101,9 @@ fun PreviewScreen(
     val item = remember(itemId) {
         ScanStore.recoveredById(itemId) ?: DemoData.fileById(itemId) ?: DemoData.allFiles.first()
     }
+
+    val scanned = remember(itemId) { ScanStore.byId(itemId) }
+    val file = scanned?.file
 
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
@@ -139,47 +161,14 @@ fun PreviewScreen(
                 },
             contentAlignment = Alignment.Center
         ) {
-            // Demo placeholder "photo": layered gradient scene.
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = offset.x
-                        translationY = offset.y
-                    }
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFFBFD8E8),
-                                Color(0xFF8FB8A8),
-                                Color(0xFF3F6B5A)
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (item.isVideo) {
-                    Box(
-                        Modifier
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(Color(0x66000000)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Outlined.PlayArrow,
-                            contentDescription = "Play preview",
-                            tint = Color.White,
-                            modifier = Modifier.size(40.dp)
-                        )
-                    }
-                }
+            if (file != null) {
+                LocalMediaContent(file, item.isVideo, item.name, scale, offset)
+            } else {
+                UnavailableNote("Demo item · no file on this device.")
             }
 
-            // Pinch hint chip
-            if (scale == 1f) {
+            // Pinch hint chip (images only; videos use their own controls)
+            if (scale == 1f && file != null && !item.isVideo) {
                 Surface(
                     color = Color(0xB3101511),
                     shape = RoundedCornerShape(20.dp),
@@ -292,7 +281,10 @@ fun PreviewScreen(
                     Text("Restore", fontWeight = FontWeight.SemiBold)
                 }
                 OutlinedButton(
-                    onClick = { onDemoNote("Demo: system share sheet arrives in Phase 3") },
+                    onClick = {
+                        if (file != null) shareFile(context, file, item.isVideo)
+                        else onDemoNote("Demo item · nothing to share")
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp),
@@ -321,4 +313,100 @@ private fun Offset.coerceWithinBounds(scale: Float): Offset {
         x.coerceIn(-bound, bound),
         y.coerceIn(-bound, bound)
     )
+}
+
+@Composable
+private fun LocalMediaContent(
+    file: File,
+    isVideo: Boolean,
+    name: String,
+    scale: Float,
+    offset: Offset
+) {
+    if (isVideo) {
+        var failed by remember(file.path) { mutableStateOf(false) }
+        if (failed) {
+            UnavailableNote("This video can't be played. The file may be partial or damaged.")
+        } else {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    VideoView(ctx).apply {
+                        val controller = MediaController(ctx)
+                        controller.setAnchorView(this)
+                        setMediaController(controller)
+                        setOnErrorListener { _, _, _ ->
+                            failed = true
+                            true
+                        }
+                        setVideoPath(file.absolutePath)
+                    }
+                },
+                onRelease = { it.stopPlayback() }
+            )
+        }
+    } else {
+        var decoded by remember(file.path) { mutableStateOf<ImageBitmap?>(null) }
+        var done by remember(file.path) { mutableStateOf(false) }
+        LaunchedEffect(file.path) {
+            decoded = withContext(Dispatchers.IO) { decodeSampled(file) }
+            done = true
+        }
+        when {
+            !done -> CircularProgressIndicator(color = PrimaryMint)
+            decoded == null -> UnavailableNote(
+                "Preview isn't available for this file. It may be partial or only a thumbnail."
+            )
+            else -> Image(
+                bitmap = decoded!!,
+                contentDescription = name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                    }
+            )
+        }
+    }
+}
+
+@Composable
+private fun UnavailableNote(text: String) {
+    Text(
+        text,
+        color = OnSurfaceMuted,
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(24.dp)
+    )
+}
+
+/** Decodes at most ~2048 px on the long side so large photos do not run out of memory. */
+private fun decodeSampled(file: File, maxDim: Int = 2048): ImageBitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / sample > maxDim || bounds.outHeight / sample > maxDim) sample *= 2
+    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
+}
+
+/** Opens the system share sheet with a content:// URI from FileProvider. */
+private fun shareFile(context: Context, file: File, isVideo: Boolean) {
+    try {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = if (isVideo) "video/*" else "image/*"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(send, "Share file"))
+    } catch (e: Exception) {
+        Toast.makeText(context, "This file can't be shared", Toast.LENGTH_SHORT).show()
+    }
 }

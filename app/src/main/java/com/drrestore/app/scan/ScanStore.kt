@@ -300,6 +300,9 @@ object ScanStore {
 
     fun byId(id: String): ScannedFile? = latest?.files?.firstOrNull { it.id == id }
 
+    /** Number of items in the last real scan; 0 when no scan has run. */
+    fun totalCount(): Int = latest?.files?.size ?: 0
+
     /** "d MMM, HH:mm" of the last committed real scan, or null if none. */
     fun lastScanLabel(): String? = latest?.let {
         SimpleDateFormat("d MMM, HH:mm", Locale.ENGLISH).format(it.finishedAt)

@@ -325,7 +325,8 @@ fun ResultsScreen(
             } else {
                 // Date group headings + items
                 val groups = visibleItems.groupBy { it.groupLabel }
-                groups.forEach { (group, items) ->
+                groups.forEach { (group, groupItems) ->
+                  groupItems.groupBy { categoryOf(it) }.forEach { (category, items) ->
                     item(key = "header_$group") {
                         Text(
                             "$group · ${items.size} ITEM${if (items.size > 1) "S" else ""}",
@@ -333,6 +334,14 @@ fun ResultsScreen(
                             color = OnSurfaceMuted,
                             letterSpacing = 1.sp,
                             modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                    item(key = "cat_${group}_$category") {
+                        Text(
+                            "$category · ${items.size}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = PrimaryMint,
+                            modifier = Modifier.padding(top = 4.dp)
                         )
                     }
                     items(items, key = { it.id }) { item ->
@@ -355,6 +364,7 @@ fun ResultsScreen(
                             }
                         )
                     }
+                  }
                 }
 
                 // Explanatory note
@@ -580,4 +590,12 @@ private fun String.toBytesApprox(): Long {
         "KB" -> (value * 1_000).toLong()
         else -> value.toLong()
     }
+}
+
+/** Category inside a date group: videos, photos, or other files. */
+private fun categoryOf(item: RecoveredFile): String = when {
+    item.isVideo -> "VIDEOS"
+    item.name.substringAfterLast('.', "").lowercase() in
+        setOf("jpg", "jpeg", "png", "webp", "gif", "heic", "bmp") -> "PHOTOS"
+    else -> "OTHER FILES"
 }

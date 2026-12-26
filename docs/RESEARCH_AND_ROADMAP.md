@@ -104,3 +104,13 @@ Still open against the spec: exact pixel match to PNG mockups (not checked), Res
 - It triggers whenever the selected tab has zero items (real scan or demo), and stays separate from the error state (S02).
 - Still open: the "Scan again" action on the empty state fires a demo note, not a real scan start. Wiring it to Home → scan is a follow-up.
 - Still open: Home "Recently recovered" and the file-analysis counts are demo data.
+
+## 9. Round 6: real results on device
+
+Based on the user's device screenshots (Oppo, 0.1.0).
+
+- Home: removed hardcoded "48 items found" and "Last scan · Today, 10:24". Counts now come from the last real scan (`ScanStore.totalCount()`, `lastScanLabel()`). Demo chip is hidden once a real scan exists. WhatsApp count uses `ObservedStore.totalCount()` only.
+- Results: each date group (TODAY / EARLIER) is split by category (VIDEOS, PHOTOS, OTHER FILES).
+- Preview: found images decode from the real file (downsampled to 2048 px); found videos play in a `VideoView` with media controls. Partial or thumbnail-only files show an honest "preview isn't available" note.
+- Share: sends the real file through `FileProvider` (`res/xml/file_paths.xml`) using `ACTION_SEND`.
+- Not done: normal gallery files (DCIM, Pictures, Movies) are still not walked by `ScanEngine`. Play Protect warnings are not fixed in code. The sideload APK is debug-signed and requests `MANAGE_EXTERNAL_STORAGE` and notification access. A release keystore is needed for a trusted signature.

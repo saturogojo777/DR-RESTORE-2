@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.drrestore.app.data.DemoData
 import com.drrestore.app.data.DemoState
 import com.drrestore.app.data.ObservedStore
+import com.drrestore.app.scan.ScanStore
 import com.drrestore.app.permissions.AccessLevel
 import com.drrestore.app.permissions.rememberAccessSnapshot
 import com.drrestore.app.ui.components.DemoDataChip
@@ -129,7 +130,7 @@ fun HomeScreen(
                     style = MaterialTheme.typography.bodyLarge,
                     color = OnSurfaceMuted
                 )
-                DemoDataChip()
+                if (!ScanStore.hasRealScan) DemoDataChip()
             }
 
             Spacer(Modifier.height(16.dp))
@@ -202,10 +203,10 @@ fun HomeScreen(
                     icon = Icons.Outlined.Image,
                     iconTint = PrimaryMint,
                     title = "Photo Recovery",
-                    status = if (demoEmpty) "Not scanned yet"
-                    else "Last scan · Today, 10:24",
-                    accent = if (demoEmpty) "Start a readable scan"
-                    else "48 items found",
+                    status = ScanStore.lastScanLabel()?.let { "Last scan · $it" }
+                        ?: "Not scanned yet",
+                    accent = if (ScanStore.hasRealScan) "${ScanStore.totalCount()} items found"
+                    else "Start a readable scan",
                     onClick = onScan
                 )
                 ToolCard(
@@ -231,7 +232,7 @@ fun HomeScreen(
                     title = "WhatsApp Recovery",
                     status = if (access.notificationListener) "Access enabled" else "Access not enabled",
                     accent = if (demoEmpty) "No observed messages yet"
-                    else "${if (ObservedStore.isReal(access.notificationListener)) ObservedStore.totalCount() else DemoData.allMessages.size} messages observed",
+                    else "${ObservedStore.totalCount()} messages observed",
                     lavender = true,
                     onClick = onOpenMessages
                 )
