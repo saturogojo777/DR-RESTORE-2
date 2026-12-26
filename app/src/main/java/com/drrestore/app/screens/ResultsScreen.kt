@@ -50,6 +50,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.drrestore.app.data.Confidence
 import com.drrestore.app.restore.Restorer
+import com.drrestore.app.restore.RestoreOutcome
+import com.drrestore.app.ui.components.RestoreProgressDialog
+import com.drrestore.app.ui.components.RestoreResultDialog
 import com.drrestore.app.scan.ScanStore
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
@@ -91,6 +94,8 @@ fun ResultsScreen(
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var showRestoreDialog by remember { mutableStateOf(false) }
+    var restoreProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var restoreOutcomes by remember { mutableStateOf<List<RestoreOutcome>?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -414,6 +419,11 @@ fun ResultsScreen(
     }
 
     // 08B — restore confirmation dialog
+    restoreProgress?.let { (done, total) -> RestoreProgressDialog(done, total) }
+    restoreOutcomes?.let { outcomes ->
+        RestoreResultDialog(outcomes) { restoreOutcomes = null }
+    }
+
     if (showRestoreDialog) {
         AlertDialog(
             onDismissRequest = { showRestoreDialog = false },
@@ -526,8 +536,12 @@ fun ResultsScreen(
                         selectionMode = false
                         selectedIds = emptySet()
                         scope.launch {
-                            val outcomes = Restorer.restoreIds(context, ids)
-                            onDemoNote(Restorer.summarize(outcomes))
+                            restoreProgress = 0 to ids.size
+                            val outcomes = Restorer.restoreIds(context, ids) { done, total ->
+                                restoreProgress = done to total
+                            }
+                            restoreProgress = null
+                            restoreOutcomes = outcomes
                         }
                     },
                     colors = ButtonDefaults.buttonColors(

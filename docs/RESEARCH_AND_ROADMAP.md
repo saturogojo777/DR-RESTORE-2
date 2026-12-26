@@ -80,3 +80,20 @@ Play Console recommends SAF or MediaStore first. Sources:
 - Play edition restore has no free-space preflight yet. MediaStore returns an error if space runs out.
 - Storage access screen shows "Not used in this edition" for All-files access in the Play build.
 - Not verified: the Play APK itself. CI compiles `assemblePlayDebug`, but only the sideload APK is published.
+
+## 7. Round 4: align UI with Drive design reference
+
+Source: Drive folder `DR-RESTORE - UI Screens` (read-only). Read: START HERE README, UI Specification (PDF, text layer), Layout Specification.md, Screen Specifications.json, Screen Index.csv, screen_manifest.json, Compose_UI_Kit.kt, RecoveryResultsScreen.kt, Compose Setup.md.
+
+Not read: the PNG mockups and layout boards, and the 74 MB Complete UI Package ZIP. The connector returns file bytes into the chat context, so these could not be saved into the workspace. The PDF text and the middle parts of the Specification/JSON were also truncated by the tool. Visual pixel-level comparison is therefore NOT done.
+
+Changes this round (CI compile only, no device run):
+- S04 restore progress dialog: "Restoring X of Y", determinate bar, not dismissable by tapping outside. `Restorer.restoreIds` now reports progress per item (sideload and Play paths).
+- S05 restore result dialog: counts, destination, SHA-256 note, and each failed item with its reason. Shown for both the Results and Preview restore paths. Replaces the one-line snackbar.
+- Selection bar copy: "Save to <destination> as new files. Originals stay untouched." (spec wording).
+- S06 scan error: shared storage not mounted, or the scan throws. Shows "Storage unavailable" with Retry and Back. No false success, no committed results.
+- Splash: start check failure shows "We couldn't start" with Retry. Tagline and "On-device · Private by design" footer updated to spec wording.
+
+Already present before this round (checked against the spec text): 13-screen order, Material 3 dark tokens, confidence/source badges, list-specific empty states, loading skeletons, Results tabs with counts, "Source = origin · Confidence = usability" note, onboarding slide counter, All-files access reason screen, and the Compose badge/card/message components.
+
+Still open against the spec: exact pixel match to PNG mockups (not checked), Results empty copy per tab, S03 denied-state layout check, and device testing of every state.

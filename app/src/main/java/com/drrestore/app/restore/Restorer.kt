@@ -53,7 +53,11 @@ object Restorer {
      * Restores the given ids from the latest REAL scan. Demo ids are rejected
      * with an explicit reason, so demo data is never written to disk.
      */
-    suspend fun restoreIds(context: Context, ids: Collection<String>): List<RestoreOutcome> {
+    suspend fun restoreIds(
+        context: Context,
+        ids: Collection<String>,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }
+    ): List<RestoreOutcome> {
         RestoreHistory.init(context)
         if (!ScanStore.hasRealScan) {
             return listOf(RestoreOutcome("—", false, "Demo items can't be restored. Run a real scan first."))
@@ -66,7 +70,7 @@ object Restorer {
             return listOf(RestoreOutcome("—", false, "Nothing selected."))
         }
         if (!AccessStatus.allFilesSupported) {
-            return withContext(Dispatchers.IO) { runPlay(context, items) }
+            return withContext(Dispatchers.IO) { runPlay(context, items, onProgress) }
         }
         return withContext(Dispatchers.IO) {
             val dir = destinationDir
@@ -85,7 +89,9 @@ object Restorer {
             val done = ArrayList<Pair<ScannedFile, RestoreOutcome>>()
             try {
                 for (item in items) {
+                    currentCoroutineContext().ensureActive()
                     done += item to restoreOne(item, dir)
+                    onProgress(done.size, items.size)
                 }
             } finally {
                 // Runs on cancel too, so files already copied are still in the history.
@@ -194,13 +200,18 @@ object Restorer {
     }
 
     /** Play edition: copies through MediaStore Downloads. No File path is written. */
-    private suspend fun runPlay(context: Context, items: List<ScannedFile>): List<RestoreOutcome> {
+    private suspend fun runPlay(
+        context: Context,
+        items: List<ScannedFile>,
+        onProgress: (done: Int, total: Int) -> Unit
+    ): List<RestoreOutcome> {
         val runStarted = System.currentTimeMillis()
         val done = ArrayList<Pair<ScannedFile, RestoreOutcome>>()
         try {
             for (item in items) {
                 currentCoroutineContext().ensureActive()
                 done += item to PlayRestore.restore(context, item)
+                onProgress(done.size, items.size)
             }
         } finally {
             saveRun(context, null, runStarted, done)

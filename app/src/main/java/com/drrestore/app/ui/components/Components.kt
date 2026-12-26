@@ -397,7 +397,7 @@ fun SelectionActionBar(
         ) {
             Text("$count items · $sizeLabel", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Restore to $destination",
+                "Save to $destination as new files. Originals stay untouched.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = OnSurfaceMuted
             )

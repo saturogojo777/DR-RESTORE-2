@@ -63,6 +63,9 @@ import com.drrestore.app.scan.ScanStore
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
+import android.os.Environment
+import androidx.compose.material.icons.outlined.WarningAmber
+import com.drrestore.app.ui.components.RecoveryMessageState
 import kotlinx.coroutines.withContext
 
 private const val TOTAL_FILES = 1245
@@ -79,6 +82,9 @@ fun ScanningScreen(
     onDemoNote: (String) -> Unit
 ) {
     var showCancel by remember { mutableStateOf(false) }
+    // S06 — storage unavailable or the scan failed. Shown instead of a false success.
+    var scanError by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
 
     // Real progress from the scanner (see ScanEngine). Never simulated.
@@ -94,7 +100,8 @@ fun ScanningScreen(
         label = "scanProgress"
     )
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(attempt) {
+        scanError = null
         val level = AccessStatus.read(context).level
         // Sideload: full scan needs All files access. Play: the MediaStore trash scan needs photo/video access.
         val scanAllowed = if (AccessStatus.allFilesSupported) level == AccessLevel.FULL else level != AccessLevel.NONE
@@ -106,10 +113,22 @@ fun ScanningScreen(
             onBack()
             return@LaunchedEffect
         }
+        if (Environment.getExternalStorageState() != Environment.MEDIA_MOUNTED) {
+            scanError = "Shared storage is not mounted, so nothing was scanned."
+            return@LaunchedEffect
+        }
         ScanStore.publishProgress(ScanProgress(running = true))
         // Cancelling this screen cancels the coroutine: nothing is committed.
-        val result = withContext(Dispatchers.IO) {
-            ScanEngine.scan(context) { ScanStore.publishProgress(it) }
+        val result = try {
+            withContext(Dispatchers.IO) {
+                ScanEngine.scan(context) { ScanStore.publishProgress(it) }
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            ScanStore.publishProgress(ScanProgress(running = false))
+            scanError = failure.message ?: "The scan could not read shared storage."
+            return@LaunchedEffect
         }
         ScanStore.commit(result)
         onComplete()
@@ -121,6 +140,19 @@ fun ScanningScreen(
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
     ) {
+        scanError?.let { message ->
+            RecoveryMessageState(
+                icon = Icons.Outlined.WarningAmber,
+                title = "Storage unavailable",
+                body = "$message No files were changed. Check storage access, then try again.",
+                primaryLabel = "Retry",
+                onPrimary = { attempt += 1 },
+                modifier = Modifier.padding(horizontal = 8.dp),
+                secondaryLabel = "Back",
+                onSecondary = onBack,
+                isError = true
+            )
+        }
         Row(
             Modifier
                 .fillMaxWidth()

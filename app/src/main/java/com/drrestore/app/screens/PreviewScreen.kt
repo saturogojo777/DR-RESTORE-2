@@ -52,6 +52,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.drrestore.app.data.DemoData
 import com.drrestore.app.restore.Restorer
+import com.drrestore.app.restore.RestoreOutcome
+import com.drrestore.app.ui.components.RestoreProgressDialog
+import com.drrestore.app.ui.components.RestoreResultDialog
 import com.drrestore.app.scan.ScanStore
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
@@ -82,6 +85,12 @@ fun PreviewScreen(
 
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    var restoreProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var restoreOutcomes by remember { mutableStateOf<List<RestoreOutcome>?>(null) }
+    restoreProgress?.let { (done, total) -> RestoreProgressDialog(done, total) }
+    restoreOutcomes?.let { outcomes ->
+        RestoreResultDialog(outcomes) { restoreOutcomes = null }
+    }
 
     Column(
         Modifier
@@ -257,8 +266,12 @@ fun PreviewScreen(
                 Button(
                     onClick = {
                         scope.launch {
-                            val outcomes = Restorer.restoreIds(context, listOf(itemId))
-                            onDemoNote(Restorer.summarize(outcomes))
+                            restoreProgress = 0 to 1
+                            val outcomes = Restorer.restoreIds(context, listOf(itemId)) { done, total ->
+                                restoreProgress = done to total
+                            }
+                            restoreProgress = null
+                            restoreOutcomes = outcomes
                         }
                     },
                     modifier = Modifier
