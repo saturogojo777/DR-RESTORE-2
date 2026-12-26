@@ -55,7 +55,7 @@ what the user does, and what happens. Roman Urdu is used for explanation; UI lab
 - **Tabs:** Trash, Hidden, Thumbnail, Cache, Gallery. Each tab has its own empty copy.
 - **Grouping:** items are grouped by date (TODAY / EARLIER), then by category
   (VIDEOS, PHOTOS, OTHER FILES).
-- **User does:** taps an item to preview; long-press or selection mode to select several;
+- **User does:** taps an item to preview; taps the select button in the top bar to select several items;
   taps Restore.
 - **What happens on Restore:** selected files are copied to `Download/DR-RESTORE` with a
   progress dialog, then a result dialog (copied, failed, and why). A manifest CSV is written
@@ -77,7 +77,7 @@ what the user does, and what happens. Roman Urdu is used for explanation; UI lab
 - **Where:** Home → WhatsApp Recovery card, or Settings → permission row.
 - **User does:** opens system notification access and enables DR-RESTORE.
 - **What happens:** after that, the listener records WhatsApp notifications only. Other apps
-  are ignored. Messages arrive only after the user is actually sent them.
+  are ignored. Only notifications that arrive after setup are recorded.
 - **Honest copy:** says that history before this is not available.
 
 ### 6. Messages (WhatsApp)
@@ -88,7 +88,7 @@ what the user does, and what happens. Roman Urdu is used for explanation; UI lab
 - **Empty state:** "no observed messages yet" when the listener is on but nothing was seen.
 
 ### 7. Analysis — SMS
-- **Where:** Home → SMS Recovery, or Analysis → SMS tab.
+- **Where:** Home → SMS Recovery, or Analysis → "SMS backup" tab.
 - **User does:** "Choose backup file" and picks an XML SMS backup from their device.
 - **What happens:** the file is parsed. Messages are listed with confidence badges (`backup`
   source). "Export these messages (XML)" writes the imported messages to a file the user chooses.
@@ -96,7 +96,7 @@ what the user does, and what happens. Roman Urdu is used for explanation; UI lab
 - **Empty state:** "No SMS backup imported" with the supported format.
 
 ### 8. Analysis — File check
-- **Where:** Home → File Analysis, or Analysis → Files tab.
+- **Where:** Home → File Analysis, or Analysis → "File analysis" tab.
 - **User does:** "Choose file" and picks any file.
 - **What happens:** the file is copied to the app's temporary cache (limit 512 MB), its header
   and end marker are checked, and the copy is deleted. The result shows the detected type,
